@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PC二手集市 · Demo</title>
+<!-- BUG-10：内联像素风 favicon，消除 /favicon.ico 404 -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='14' height='10' fill='%23111'/%3E%3Crect x='2' y='2' width='12' height='8' fill='%23D8F24A'/%3E%3Crect x='4' y='4' width='6' height='1' fill='%23111'/%3E%3Crect x='4' y='6' width='4' height='1' fill='%23111'/%3E%3Crect x='7' y='11' width='2' height='2' fill='%23111'/%3E%3Crect x='5' y='13' width='6' height='2' fill='%23111'/%3E%3C/svg%3E">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   body { font-family:"PingFang SC","Microsoft YaHei",sans-serif; background:#f4f5f7; color:#222;
@@ -325,6 +327,12 @@
   .v-badge { border:1.5px solid #111; background:#111; color:#fff; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:10px; }
   .topbar .btn-sm { height:34px; }
   .d-seller { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; color:#666; }
+  /* BUG-08：320px 窄屏顶栏防溢出（缩小 padding/gap/字号） */
+  @media (max-width:360px){
+    .topbar { padding:0 8px; gap:6px; }
+    .logo { font-size:14px; }
+    .topbar .btn { padding:0 8px; font-size:12px; }
+  }
 </style>
 </head>
 <body>
@@ -464,7 +472,7 @@
     <div style="text-align:center;margin-top:14px">
       <button class="btn btn-ghost" style="width:100%" onclick="loginWeChat()">💬 微信一键登录（上线接入）</button>
     </div>
-    <div style="text-align:center;margin-top:8px;font-size:11px;color:#9aa0a8">demo 阶段：账号存本地，上线后接微信/短信验证</div>
+    <div style="text-align:center;margin-top:8px;font-size:11px;color:#9aa0a8">demo 阶段：账号密码<b>明文</b>存于本机浏览器 localStorage（BUG-07），请勿使用真实密码；上线后改由服务端鉴权</div>
   </div>
 </div>
 
@@ -487,23 +495,35 @@ const KEY='pc_market_items', FKEY='pc_market_favs', DKEY='pc_market_deleted', HK
 let accounts=JSON.parse(localStorage.getItem(AKEY)||'[]'); /* [{phone,pwd}] */
 let session=localStorage.getItem(SKEY)||''; /* 当前登录手机号 */
 const CATS=['主板','内存条','硬盘','显卡','电源','机箱','笔电','散热器','显示器','键盘','鼠标'];
-/* 自动分类词典：发布时种类留空，按名称/型号识别（认不出归"未分类"） */
+/* BUG-01：所有用户输入插入 innerHTML 前统一转义，防存储型 XSS */
+function escapeHTML(s){
+  return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+}
+/* 自动分类词典：强词（完整品类词）优先于泛词（如「笔记本/天选」优先于「RTX/4060」），
+   两遍匹配：先扫强词，无命中再扫泛词（BUG-06） */
 const CAT_KW=[
-  ['显卡',['显卡','RTX','GTX','4060','4070','4080','4090','5060','5070','5070Ti','3080','3070','3060','2060','2070','2080','2080Ti','2080S','3060Ti','3070Ti','3080Ti','3080S','3090','4090D','A卡','N卡','rx6600','rx6700','rx6800','rx7800']],
-  ['电源',['电源','额定功率','瓦','全模组','金牌电源','850W','750W','650W','1000W','ATX3']],
-  ['键盘',['键盘','轴','87键','104键','98键','红轴','茶轴','青轴','银轴','MX','客制化','gasket']],
-  ['鼠标',['鼠标','Mouse','无线鼠','游戏鼠','vt','viper','gpw','毒蝰']],
-  ['硬盘',['硬盘','固态','SSD','NVMe','M.2','机械盘','1T','2T','512G盘','存储盘']],
-  ['内存条',['内存','DDR4','DDR5','内存条','16G内存','32G内存','马甲条']],
-  ['主板',['主板','B660','B760','Z690','Z790','X670','B650','H610','H770','ITX板']],
-  ['机箱',['机箱','塔','侧透','海景房','matx','itx箱','联力','追风者']],
-  ['笔电',['笔记本','笔电','MacBook','macbook','MacBook Air','thinkpad','拯救者','天选']],
-  ['散热器',['散热器','风扇','塔式','水冷','argb','冷排','四铜管']],
-  ['显示器',['显示器','27寸','32寸','2K','4K','电竞屏','高刷屏','面板','hdr']],
+  ['显卡',['显卡','A卡','N卡','游戏显卡'],['RTX','GTX','4060','4070','4080','4090','5060','5070','5070Ti','3080','3070','3060','2060','2070','2080','2080Ti','2080S','3060Ti','3070Ti','3080Ti','3080S','3090','4090D','rx6600','rx6700','rx6800','rx7800']],
+  ['电源',['电源','额定功率','全模组','金牌电源','ATX3'],['瓦','850W','750W','650W','1000W']],
+  ['键盘',['键盘','客制化','gasket'],['轴','87键','104键','98键','红轴','茶轴','青轴','银轴','MX']],
+  ['鼠标',['鼠标','无线鼠','游戏鼠'],['Mouse','vt','viper','gpw','毒蝰']],
+  ['硬盘',['硬盘','固态','NVMe','M.2','机械盘','存储盘'],['SSD','1T','2T','512G盘']],
+  ['内存条',['内存条','马甲条'],['内存','DDR4','DDR5','16G内存','32G内存']],
+  ['主板',['主板','ITX板'],['B660','B760','Z690','Z790','X670','B650','H610','H770']],
+  ['机箱',['机箱','海景房','侧透'],['塔','matx','itx箱','联力','追风者']],
+  ['笔电',['笔记本','笔电','游戏本','MacBook','MacBook Air','ThinkPad','thinkpad','拯救者','天选'],[]],
+  ['散热器',['散热器','水冷','冷排','四铜管'],['风扇','塔式','argb']],
+  ['显示器',['显示器','电竞屏','高刷屏'],['27寸','32寸','2K','4K','面板','hdr']],
 ];
 function autoCat(name,model){
   const t=(name+' '+(model||'')).toUpperCase();
-  for(const [cat,kws] of CAT_KW) if(kws.some(k=>t.includes(k.toUpperCase()))) return cat;
+  const hit=k=>t.includes(k.toUpperCase());
+  for(const pass of [0,1]){ /* pass 0=强词，pass 1=泛词 */
+    for(const [cat,strong,weak] of CAT_KW){
+      const list=pass===0?strong:weak;
+      if(list && list.some(hit)) return cat;
+    }
+  }
   return '未分类';
 }
 /* ═══ 账号体系（demo：本地假账号；上线接微信/短信）═══ */
@@ -550,7 +570,9 @@ function renderChips(){
 function toggleFilter(){
   const p=document.getElementById('filterPanel');
   p.style.display = p.style.display==='none' ? '' : 'none';
-  if(p.style.display==='') renderChips();
+  if(p.style.display===''){ renderChips();
+    document.getElementById('priceRange').value=priceSel; /* BUG-09：重开面板回显当前价格区间 */
+  }
 }
 function toggleCat(c){
   catSel.has(c)?catSel.delete(c):catSel.add(c);
@@ -609,17 +631,17 @@ function fmtPrice(p){
 function cardHTML(it,i){
   return `<div class="card" onclick="openDetailById('${it.id}')">
     <div style="position:relative">
-      <img src="${it.imgs?it.imgs[0]:it.img}" alt="${it.name}">
+      <img src="${it.imgs?it.imgs[0]:it.img}" alt="${escapeHTML(it.name)}">
       ${it.vids&&it.vids.length?'<span class="v-badge">▶ 视频</span>':''}
     </div>
     <div class="card-body">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <div class="name" style="flex:1">${it.name}</div>
+        <div class="name" style="flex:1">${escapeHTML(it.name)}</div>
         ${it.off?'<span class="tag off-tag">已下架</span>':''}
       </div>
       <div class="meta">
-        <span class="tag">${it.model||'型号未填'}</span>
-        <span class="tag cond">${it.cond}</span>
+        <span class="tag">${escapeHTML(it.model||'型号未填')}</span>
+        <span class="tag cond">${escapeHTML(it.cond)}</span>
       </div>
       <div class="price-row">
         <div class="price">${fmtPrice(it.price)}</div>
@@ -657,27 +679,28 @@ function render(){
 }
 function goPage(p){ page=p; render(); window.scrollTo({top:0,behavior:'smooth'}); }
 
-/* 物品详情页 */
-let detailIdx=-1, dGIdx=0;
+/* 物品详情页：detailItem 独立保存当前详情商品（BUG-04：render() 会覆盖
+   currentList，星标/翻图不再依赖 currentList[detailIdx]） */
+let detailItem=null, dGIdx=0;
 function openDetail(i){
   const it=currentList[i]; if(!it) return;
-  detailIdx=i; dGIdx=0;
+  detailItem=it; dGIdx=0;
   const imgs=it.imgs||(it.img?[it.img]:[]);
   const vids=it.vids||[];
   document.getElementById('detailBody').innerHTML=`
     <div class="d-gallery">
-      <img src="${imgs[0]||''}" alt="${it.name}" id="d_gimg">
+      <img src="${imgs[0]||''}" alt="${escapeHTML(it.name)}" id="d_gimg">
       ${imgs.length>1?`<button class="g-arrow l" onclick="gPrev()">‹</button><button class="g-arrow r" onclick="gNext()">›</button>`:''}
       ${imgs.length>1?`<div class="g-dots" id="g_dots">${imgs.map((_,k)=>`<span class="${k===0?'on':''}"></span>`).join('')}</div>`:''}
     </div>
     ${vids.length?`<video class="d-video" src="${vids[0]}" controls playsinline></video>`:''}
-    <div class="d-name">${it.name}</div>
+    <div class="d-name">${escapeHTML(it.name)}</div>
     <div class="d-price">${fmtPrice(it.price)}</div>
     <div class="d-meta">
-      <span class="tag">${it.model||'型号未填'}</span>
-      <span class="tag cond">${it.cond}</span>
+      <span class="tag">${escapeHTML(it.model||'型号未填')}</span>
+      <span class="tag cond">${escapeHTML(it.cond)}</span>
     </div>
-    <div class="d-desc">${it.desc||'暂无描述'}</div>`;
+    <div class="d-desc">${escapeHTML(it.desc||'暂无描述')}</div>`;
   syncDetailFav();
   document.getElementById('detail').scrollTop=0;
   pushPage('detail');
@@ -712,13 +735,16 @@ function showHist(){
 }
 function renderHist(){
   const box=document.getElementById('histGrid');
-  const list=(session?hist:guestHist).map(id=>findItem(id)).filter(Boolean);
+  const list=currentHist().map(id=>findItem(id)).filter(Boolean);
   box.innerHTML=list.length
     ? list.map(it=>favRowHTML(it,false,true,true)).join('') /* 历史卡片：无星标，有删除+多选框 */
     : '<div style="color:#999;font-size:13px;padding:20px 0">还没有浏览记录</div>';
   document.getElementById('delSelBtn').style.display = selHist.size ? '' : 'none';
   document.getElementById('selAllBtn').textContent = (list.length && selHist.size===list.length) ? '取消全选' : '全选';
 }
+/* BUG-03：游客历史读写统一走 currentHist/setCurrentHist，游客态只动内存不落盘 */
+function currentHist(){ return session ? hist : guestHist; }
+function setCurrentHist(v){ if(session){ hist=v; saveStore(HKEY,hist); } else guestHist=v; }
 /* 删除浏览记录：二次确认 + 多选 */
 let selHist=new Set();
 function toggleSel(id){
@@ -726,7 +752,7 @@ function toggleSel(id){
   renderHist();
 }
 function toggleSelAll(){
-  const list=hist.map(id=>findItem(id)).filter(Boolean);
+  const list=currentHist().map(id=>findItem(id)).filter(Boolean);
   if(list.length && selHist.size===list.length) selHist.clear();
   else list.forEach(it=>selHist.add(it.id));
   renderHist();
@@ -734,39 +760,39 @@ function toggleSelAll(){
 function deleteSelected(){
   if(!selHist.size) return;
   if(!confirm(`删除选中的 ${selHist.size} 条浏览记录？`)) return;
-  hist=hist.filter(x=>!selHist.has(x));
-  selHist.clear(); saveStore(HKEY,hist); renderHist();
+  setCurrentHist(currentHist().filter(x=>!selHist.has(x)));
+  selHist.clear(); renderHist();
 }
 function deleteHist(id){
   if(!confirm('删除这条浏览记录？')) return;
-  hist=hist.filter(x=>x!==id); selHist.delete(id);
-  saveStore(HKEY,hist); renderHist();
+  setCurrentHist(currentHist().filter(x=>x!==id)); selHist.delete(id);
+  renderHist();
 }
 function clearHist(){
-  if(!hist.length) return;
+  if(!currentHist().length) return;
   if(!confirm('清空全部浏览记录？')) return;
-  hist=[]; selHist.clear(); saveStore(HKEY,hist); renderHist();
+  setCurrentHist([]); selHist.clear(); renderHist();
 }
 function gNext(){
-  const it=currentList[detailIdx]; if(!it) return;
+  const it=detailItem; if(!it) return;
   const imgs=it.imgs||(it.img?[it.img]:[]);
   if(dGIdx<imgs.length-1){ dGIdx++; gShow(); }
 }
 function gShow(){
-  const it=currentList[detailIdx]; if(!it) return;
+  const it=detailItem; if(!it) return;
   const imgs=it.imgs||(it.img?[it.img]:[]);
   document.getElementById('d_gimg').src=imgs[dGIdx];
   document.getElementById('g_dots').innerHTML=imgs.map((_,k)=>`<span class="${k===dGIdx?'on':''}"></span>`).join('');
 }
-function closeDetail(){ backFromPage(); detailIdx=-1; }
+function closeDetail(){ backFromPage(); detailItem=null; }
 function toggleDetailFav(){
   if(!session){ openLogin(true); return; } /* 详情页收藏同样登录专属 */
-  if(detailIdx<0) return;
-  toggleFav(currentList[detailIdx].id);
+  if(!detailItem) return;
+  toggleFav(detailItem.id);
   syncDetailFav();
 }
 function syncDetailFav(){
-  const it=currentList[detailIdx]; if(!it) return;
+  const it=detailItem; if(!it) return;
   const b=document.getElementById('d_fav');
   const on=favs.has(it.id);
   b.classList.toggle('on',on);   /* 收藏：黄色 */
@@ -793,7 +819,7 @@ let toastTimer=null;
 function showUndoToast(id,label){
   pendingId=id; pendingLabel=label;
   const t=document.getElementById('toast');
-  t.innerHTML=`已取消收藏「${label}」 <button class="btn-undo" onclick="undoFav()">撤销</button>`;
+  t.innerHTML=`已取消收藏「${escapeHTML(label)}」 <button class="btn-undo" onclick="undoFav()">撤销</button>`;
   t.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>{ t.classList.remove('show'); },3500);
@@ -932,6 +958,7 @@ function afterLogin(){
   document.getElementById('loginEntryBtn').style.display='none';
   document.getElementById('minePublishBtn').style.display='';
   document.getElementById('logoutBtn').style.display='';
+  syncLoginUI(); /* BUG-02：登录后统一同步全部登录态按钮（含收藏夹/修改昵称） */
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function logout(){
@@ -948,6 +975,7 @@ function logout(){
   /* 关主页 + 清导航栈 + 回列表（否则主页全屏遮罩挡住顶栏登录入口） */
   document.getElementById('profile').classList.remove('show');
   resetStack();
+  syncLoginUI(); /* BUG-05：退出后统一隐藏全部登录专属入口 */
   render(); renderMyItems();
 }
 /* 顶栏用户按钮：进用户主页（未登录时主页内有「登录/注册」入口） */
@@ -980,11 +1008,11 @@ function favRowHTML(it,withFav=true,withDel=false,withSel=false){
     <img src="${it.imgs?it.imgs[0]:it.img}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;flex-shrink:0">
     <div style="flex:1;min-width:0">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${it.name}</div>
+        <div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${escapeHTML(it.name)}</div>
         ${off?'<span class="tag off-tag">已下架</span>':''}
       </div>
       <div style="font-size:13px;color:#e54545;font-weight:700;margin-top:3px">${fmtPrice(it.price)}</div>
-      <div style="margin-top:4px"><span class="tag">${it.model||'型号未填'}</span> <span class="tag cond">${it.cond}</span></div>
+      <div style="margin-top:4px"><span class="tag">${escapeHTML(it.model||'型号未填')}</span> <span class="tag cond">${escapeHTML(it.cond)}</span></div>
     </div>
     ${withFav?`<button class="fav-btn ${on?'on':'off'}" style="font-size:18px;flex-shrink:0" onclick="event.stopPropagation();toggleFav('${it.id}')">★</button>`:''}
     ${withDel?`<button style="border:none;background:none;font-size:15px;color:#c3c6cc;cursor:pointer;flex-shrink:0" onclick="event.stopPropagation();deleteHist('${it.id}')" title="删除记录">✕</button>`:''}
@@ -1031,7 +1059,7 @@ function renderMyItems(){
         <img src="${it.imgs?it.imgs[0]:it.img}" style="width:52px;height:52px;object-fit:cover;border-radius:8px">
         <div style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-            <div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${it.name}</div>
+            <div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${escapeHTML(it.name)}</div>
             ${it.off?'<span class="tag off-tag">已下架</span>':''}
           </div>
           <div style="font-size:13px;color:#e54545;font-weight:700;margin-top:3px">${fmtPrice(it.price)}</div>
