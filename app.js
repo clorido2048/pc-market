@@ -4,8 +4,9 @@ const API = location.hostname.includes('github.io')
 
 const state = {
   me: null, view: 'home',
-  items: [], filters: { kw: '', cats: new Set(), price: '' }, sort: '',
-  detail: null, orders: [], orderTab: 'all', orderDetail: null,
+  items: [], favSet: new Set(), filters: { kw: '', cats: new Set(), price: '' }, sort: '',
+  detail: null, detailImgs: [], dGIdx: 0,
+  orders: [], orderTab: 'all', orderDetail: null,
   chatList: [], conv: null, msgs: [],
   pubEditId: null, pendingImgs: [], authMode: 'login',
 };
@@ -72,12 +73,15 @@ async function renderHome() {
   if (state.sort === 'desc') list.sort((a, b) => b.price - a.price);
   document.getElementById('grid').innerHTML = list.length
     ? list.map(it => `<div class="card" onclick="openDetail(${it.id})">
-        <img src="${it.imgs ? esc(it.imgs[0]) : ''}" onerror="this.src=''">
+        <img src="${it.imgs && it.imgs[0] ? esc(it.imgs[0]) : ''}" onerror="this.style.visibility='hidden'">
         <div class="card-body">
           <div class="card-name">${esc(it.name)}</div>
-          <div class="card-price">${fmtPrice(it.price)}</div>
-          <div class="card-meta">${esc(it.model || '型号未填')} · ${esc(it.cond)}</div>
-          <div class="card-seller">卖家 ${esc(it.seller ? it.seller.nick : '?')}</div>
+          <div class="card-tags"><span class="tag">${esc(it.model || '型号未填')}</span><span class="tag cond">${esc(it.cond)}</span></div>
+          <div class="price-row">
+            <div class="price">${fmtPrice(it.price)}</div>
+            <button class="fav-btn ${state.favSet.has(it.id) ? 'on' : ''}"
+              onclick="event.stopPropagation();toggleFav(${it.id},this)">★</button>
+          </div>
         </div></div>`).join('')
     : '<div class="empty">没有匹配的商品，试试发布一件？</div>';
   renderChips();
@@ -104,14 +108,21 @@ function clearFilter() {
   renderHome();
 }
 
-/* ── 商品详情 ── */
+/* ── 商品详情（demo：图集轮播 + 星标） ── */
 async function openDetail(id) {
   const it = await api('/api/items/' + id);
-  state.detail = it;
-  const imgs = it.imgs || [];
+  state.detail = it; state.detailImgs = it.imgs || []; state.dGIdx = 0;
+  const imgs = state.detailImgs;
   document.getElementById('detailBody').innerHTML = `
-    <div class="d-gallery"><img src="${imgs[0] ? esc(imgs[0]) : ''}" onerror="this.style.display='none'"></div>
-    <div class="d-name">${esc(it.name)}</div>
+    <div class="d-gallery">
+      <img src="${imgs[0] ? esc(imgs[0]) : ''}" onerror="this.style.display='none'" id="d_gimg">
+      ${imgs.length > 1 ? `<button class="g-arrow l" onclick="gPrev()">‹</button><button class="g-arrow r" onclick="gNext()">›</button>` : ''}
+      ${imgs.length > 1 ? `<div class="g-dots" id="g_dots">${imgs.map((_, k) => `<span class="${k === 0 ? 'on' : ''}"></span>`).join('')}</div>` : ''}
+    </div>
+    <div class="d-head">
+      <div class="d-name">${esc(it.name)}</div>
+      <button class="fav-btn ${state.favSet.has(it.id) ? 'on' : ''}" id="d_fav" onclick="toggleFav(${it.id},this)">★</button>
+    </div>
     <div class="d-price">${fmtPrice(it.price)}</div>
     <div class="d-tags"><span class="tag">${esc(it.model || '型号未填')}</span><span class="tag cond">${esc(it.cond)}</span><span class="tag">${esc(it.cat || '未分类')}</span></div>
     <div class="d-desc">${esc(it.desc || '暂无描述')}</div>
@@ -126,6 +137,31 @@ async function openDetail(id) {
   if (state.me) api('/api/history/' + id).catch(() => {});
 }
 function closeDetail() { document.getElementById('detailMask').classList.remove('show'); }
+function gPrev() { if (state.dGIdx > 0) { state.dGIdx--; gShow(); } }
+function gNext() { if (state.dGIdx < state.detailImgs.length - 1) { state.dGIdx++; gShow(); } }
+function gShow() {
+  document.getElementById('d_gimg').src = state.detailImgs[state.dGIdx];
+  document.getElementById('g_dots').innerHTML = state.detailImgs
+    .map((_, k) => `<span class="${k === state.dGIdx ? 'on' : ''}"></span>`).join('');
+}
+
+/* 收藏（demo 卡片星标交互） */
+async function toggleFav(id, btn) {
+  if (!state.me) { openLogin('收藏需先登录'); return; }
+  const has = state.favSet.has(id);
+  try {
+    if (has) await api('/api/favorites/' + id, { method: 'DELETE' });
+    else await api('/api/favorites/' + id, { method: 'POST' });
+  } catch (e) { toast(e.message); return; }
+  has ? state.favSet.delete(id) : state.favSet.add(id);
+  if (btn) btn.classList.toggle('on', !has);
+  toast(has ? '已取消收藏' : '已收藏');
+}
+async function loadFavorites() {
+  if (!state.me) return;
+  try { state.favSet = new Set((await api('/api/favorites')).items.map(i => i.id)); }
+  catch (e) {}
+}
 
 async function contactSeller(itemId) {
   if (!state.me) return openLogin('联系卖家需先登录');
@@ -183,7 +219,7 @@ async function authSubmit() {
   go('profile');
 }
 async function loadMe() {
-  try { state.me = await api('/api/me'); }
+  try { state.me = await api('/api/me'); await loadFavorites(); }
   catch (e) { state.me = null; }
 }
 async function logout() {
@@ -395,7 +431,7 @@ async function showMyItems() {
   const list = state.items.filter(i => i.seller && i.seller.uid === state.me.uid);
   document.getElementById('profileExtra').innerHTML =
     `<div class="f-title" style="margin:12px 14px 6px">我的发布 · <button class="chip" onclick="renderProfile()">收起</button></div>` +
-    (list.length ? list.map(it => `<div class="my-item">
+    (list.length ? list.map(it => `<div class="list-item">
       <img src="${it.imgs ? esc(it.imgs[0]) : ''}" onerror="this.style.display='none'">
       <div style="flex:1;min-width:0">
         <div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.name)}</div>
@@ -419,7 +455,7 @@ async function showFavs() {
   const list = (await api('/api/favorites')).items;
   document.getElementById('profileExtra').innerHTML =
     `<div class="f-title" style="margin:12px 14px 6px">收藏夹 · <button class="chip" onclick="renderProfile()">收起</button></div>` +
-    (list.length ? list.map(it => `<div class="my-item" onclick="openDetail(${it.id});renderProfile()">
+    (list.length ? list.map(it => `<div class="list-item" onclick="openDetail(${it.id});renderProfile()">
       <img src="${it.imgs ? esc(it.imgs[0]) : ''}" onerror="this.style.display='none'">
       <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">${esc(it.name)}</div>
       <div style="font-size:12px;color:#e54545;font-weight:700;margin-top:3px">${fmtPrice(it.price)}</div></div></div>`).join('')
@@ -429,7 +465,7 @@ async function showHistory() {
   const list = (await api('/api/history')).items;
   document.getElementById('profileExtra').innerHTML =
     `<div class="f-title" style="margin:12px 14px 6px">浏览历史 · <button class="chip" onclick="renderProfile()">收起</button></div>` +
-    (list.length ? list.map(it => `<div class="my-item" onclick="openDetail(${it.id});renderProfile()">
+    (list.length ? list.map(it => `<div class="list-item" onclick="openDetail(${it.id});renderProfile()">
       <img src="${it.imgs ? esc(it.imgs[0]) : ''}" onerror="this.style.display='none'">
       <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">${esc(it.name)}</div>
       <div style="font-size:12px;color:#e54545;font-weight:700;margin-top:3px">${fmtPrice(it.price)}</div></div></div>`).join('')
