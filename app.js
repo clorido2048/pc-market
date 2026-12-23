@@ -82,6 +82,7 @@ async function renderHome() {
             <button class="fav-btn ${state.favSet.has(it.id) ? 'on' : ''}"
               onclick="event.stopPropagation();toggleFav(${it.id},this)">★</button>
           </div>
+          <div class="card-seller">卖家 ${esc(it.seller ? it.seller.nick : '?')}</div>
         </div></div>`).join('')
     : '<div class="empty">没有匹配的商品，试试发布一件？</div>';
   renderChips();
@@ -92,6 +93,7 @@ function renderChips() {
 }
 function toggleCat(c) { state.filters.cats.has(c) ? state.filters.cats.delete(c) : state.filters.cats.add(c); renderChips(); }
 function toggleFilter() {
+  if (state.view !== 'home') go('home');
   const p = document.getElementById('filterPanel');
   p.style.display = p.style.display === 'none' ? '' : 'none';
   if (p.style.display === '') document.getElementById('priceRange').value = state.filters.price;

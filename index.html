@@ -9,10 +9,12 @@
 </head>
 <body>
 
-<!-- 顶部栏 -->
+<!-- 顶部栏（对齐 demo：logo / 发布 / 👤 / 筛选） -->
 <header class="topbar">
   <div class="logo" onclick="go('home')">刘转小站</div>
   <button class="btn btn-primary btn-sm" onclick="openPublish()">发布</button>
+  <button class="btn btn-ghost btn-sm" id="userBtn" onclick="go('profile')">👤</button>
+  <button class="btn btn-ghost btn-sm" id="filterBtn" onclick="toggleFilter()">筛选</button>
   <button class="btn btn-ghost btn-sm" id="adminBtn" style="display:none" onclick="go('admin')">后台</button>
 </header>
 
