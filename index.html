@@ -454,9 +454,9 @@
   <div class="detail-top"><button class="back" onclick="closeChats()">←</button><div class="dt-title">消息中心</div><button class="back" style="font-size:22px" onclick="closeChats()">×</button></div>
   <div class="detail-body" id="chatList"></div>
 </div>
-<div class="detail" id="chatThread">
+<div class="detail" id="chatThread" style="flex-direction:column">
   <div class="detail-top"><button class="back" onclick="backToChatList()">←</button><div class="dt-title" id="ct_title"></div><button class="back" style="font-size:22px" onclick="backToChatList()">×</button></div>
-  <div class="detail-body" id="msgBox" style="display:flex;flex-direction:column;gap:8px"></div>
+  <div class="detail-body" id="msgBox" style="display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto"></div>
   <div style="display:flex;gap:8px;padding:10px 14px;background:#fff;border-top:1px solid #e5e6eb">
     <input id="msgInput" placeholder="输入消息…" style="flex:1;height:38px;border:1px solid #d9dade;border-radius:19px;padding:0 14px;font-size:13px;outline:none" onkeydown="if(event.key==='Enter')sendMsg()">
     <button class="btn btn-primary btn-sm" onclick="sendMsg()">发送</button>
@@ -486,8 +486,8 @@
     <div class="login-hint" id="loginHint">请先登录</div>
     <div class="field"><label>手机号</label><input id="lg_phone" inputmode="numeric" maxlength="11" placeholder="11 位手机号"></div>
     <div class="field" id="nickField" style="display:none"><label>昵称（自选，随时可改；ID 随账号生成不可改）</label><input id="lg_nick" maxlength="12" placeholder="如：矿海老玩家"></div>
-    <div class="field" id="pwdField"><label>密码</label><input id="lg_pwd" type="password" placeholder="6 位以上"></div>
-    <div class="field" id="pwdConfirmField" style="display:none"><label>确认密码</label><input id="lg_pwd2" type="password" placeholder="再输一次"></div>
+    <div class="field" id="pwdField"><label>密码</label><input id="lg_pwd" type="password" placeholder="6 位以上" autocomplete="off"></div>
+    <div class="field" id="pwdConfirmField" style="display:none"><label>确认密码</label><input id="lg_pwd2" type="password" placeholder="再输一次" autocomplete="off"></div>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="backFromPage()">取消</button>
       <button class="btn btn-primary" id="lgSubmit" style="width:100%" onclick="loginSubmit()">登录</button>
@@ -654,6 +654,7 @@ async function render() {
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE));
   if (page > totalPages) page = totalPages;
   currentList = list;
+  renderChips();
   document.getElementById('grid').innerHTML = list.slice((page-1)*PAGE, page*PAGE).map(cardHTML).join('')
     || '<div class="empty">没有匹配的物品，试试发布一件？</div>';
   document.getElementById('pager').innerHTML =
