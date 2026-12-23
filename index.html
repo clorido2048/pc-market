@@ -1084,6 +1084,7 @@ function openLogin(hint) {
   document.getElementById('pwdConfirmField').style.display = 'none';
   document.getElementById('nickField').style.display = 'none';
   document.getElementById('lgSwitch').textContent = '没有账号？去注册';
+  pushPage('login');
   document.getElementById('loginMask').classList.add('show'); updateScrollLock();
 }
 function closeLogin() { document.getElementById('loginMask').classList.remove('show'); updateScrollLock(); }
