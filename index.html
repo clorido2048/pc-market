@@ -1237,12 +1237,15 @@ function restoreNav(){
   if(!nav.length) return;
   pageStack=nav.filter(p=>p!=='detail'); /* 详情页刷新后不重开，回其父页面 */
   const has=p=>pageStack.includes(p);
-  if(has('profile')){
+  /* 只恢复子视图（收藏夹/我的发布/浏览历史）；裸「用户主页」不恢复——
+     进入网站一律回主列表，避免上次停在主页、重开直接进主页（Via 等浏览器可见） */
+  if(has('profile') && (has('favs')||has('hist')||has('mgmt'))){
     document.getElementById('profile').classList.add('show');
     if(has('favs')){ hideViews('profileFavs'); renderFavs(); }
     else if(has('hist')){ hideViews('profileHist'); renderHist(); }
-    else if(has('mgmt')){ hideViews('profileMgmt'); renderMyItems(); }
-    else{ showProfileMain(); }
+    else{ hideViews('profileMgmt'); renderMyItems(); }
+  }else{
+    pageStack=[]; saveNav();
   }
 }
 restoreNav();
