@@ -1030,6 +1030,7 @@ function popPage() {
   else if (p === 'orders') document.getElementById('orders').classList.remove('show');
   else if (p === 'admin') document.getElementById('adminView').classList.remove('show');
   else showProfileMain();
+  updateScrollLock();
 }
 function backFromPage() { popPage(); }
 function resetStack() { pageStack = []; }
