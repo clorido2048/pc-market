@@ -451,11 +451,11 @@
   <div class="d-seller" id="d_seller"></div>
 </div>
 <div class="detail" id="chats">
-  <div class="detail-top"><button class="back" onclick="closeChats()">←</button><div class="dt-title">消息中心</div></div>
+  <div class="detail-top"><button class="back" onclick="closeChats()">←</button><div class="dt-title">消息中心</div><button class="back" style="font-size:22px" onclick="closeChats()">×</button></div>
   <div class="detail-body" id="chatList"></div>
 </div>
 <div class="detail" id="chatThread">
-  <div class="detail-top"><button class="back" onclick="backToChatList()">←</button><div class="dt-title" id="ct_title"></div></div>
+  <div class="detail-top"><button class="back" onclick="backToChatList()">←</button><div class="dt-title" id="ct_title"></div><button class="back" style="font-size:22px" onclick="backToChatList()">×</button></div>
   <div class="detail-body" id="msgBox" style="display:flex;flex-direction:column;gap:8px"></div>
   <div style="display:flex;gap:8px;padding:10px 14px;background:#fff;border-top:1px solid #e5e6eb">
     <input id="msgInput" placeholder="输入消息…" style="flex:1;height:38px;border:1px solid #d9dade;border-radius:19px;padding:0 14px;font-size:13px;outline:none" onkeydown="if(event.key==='Enter')sendMsg()">
@@ -463,7 +463,7 @@
   </div>
 </div>
 <div class="detail" id="orders">
-  <div class="detail-top"><button class="back" onclick="closeOrders()">←</button><div class="dt-title">订单中心</div></div>
+  <div class="detail-top"><button class="back" onclick="closeOrders()">←</button><div class="dt-title">订单中心</div><button class="back" style="font-size:22px" onclick="closeOrders()">×</button></div>
   <div style="display:flex;background:#fff;border-bottom:1px solid #e5e6eb">
     <button class="btn btn-ghost btn-sm" id="otab_all" onclick="setOrderTab('all')">全部</button>
     <button class="btn btn-ghost btn-sm" id="otab_buyer" onclick="setOrderTab('buyer')">我买到的</button>
@@ -472,7 +472,7 @@
   <div class="detail-body" id="orderList"></div>
 </div>
 <div class="detail" id="adminView" style="display:none">
-  <div class="detail-top"><button class="back" onclick="document.getElementById('adminView').classList.remove('show');showProfile()">←</button><div class="dt-title">举报后台</div></div>
+  <div class="detail-top"><button class="back" onclick="document.getElementById('adminView').classList.remove('show');showProfile()">←</button><div class="dt-title">举报后台</div><button class="back" style="font-size:22px" onclick="document.getElementById('adminView').classList.remove('show');showProfile()">×</button></div>
   <div class="detail-body" id="adminList"></div>
 </div>
 
@@ -689,7 +689,7 @@ async function openDetailById(id) {
   document.getElementById('d_seller').textContent =
     `卖家：${it.seller ? it.seller.nick : '?'}（${it.seller ? it.seller.uid : ''}）· 浏览 ${it.views}`;
   pushPage('detail');
-  document.getElementById('detail').classList.add('show');
+  document.getElementById('detail').classList.add('show'); updateScrollLock();
   if (session) api('/api/history/' + id).catch(() => {});
 }
 function gPrev() { if (dGIdx > 0) { dGIdx--; gShow(); } }
@@ -699,7 +699,7 @@ function gShow() {
   document.getElementById('g_dots').innerHTML = detailItem.imgs
     .map((_, k) => `<span class="${k === dGIdx ? 'on' : ''}"></span>`).join('');
 }
-function closeDetail() { popPage(); document.getElementById('detail').classList.remove('show'); detailItem = null; }
+function closeDetail() { popPage(); document.getElementById('detail').classList.remove('show'); detailItem = null; updateScrollLock(); }
 
 /* ── 收藏（demo 星标交互，数据走 API） ── */
 async function toggleFav(id, btn) {
@@ -723,7 +723,7 @@ async function openPublish() {
   if (!session) { openLogin('发布需先登录'); return; }
   editingId = null; pendingImgs = [];
   document.getElementById('m_title').textContent = '发布物品';
-  document.getElementById('mask').classList.add('show');
+  document.getElementById('mask').classList.add('show'); updateScrollLock();
   ['f_name','f_model','f_price','f_desc'].forEach(i => document.getElementById(i).value = '');
   document.getElementById('f_imgs').value = '';
   document.getElementById('f_thumbs').innerHTML = '';
@@ -742,7 +742,7 @@ async function submitPublish() {
     if (editingId) await api('/api/items/' + editingId, { method: 'PATCH', body: JSON.stringify(body) });
     else await api('/api/items', { method: 'POST', body: JSON.stringify(body) });
   } catch (e) { toast(e.message); return; }
-  document.getElementById('mask').classList.remove('show');
+  document.getElementById('mask').classList.remove('show'); updateScrollLock();
   await render(); showMyItems();
   toast('发布成功');
 }
@@ -770,9 +770,9 @@ async function contactSeller() {
 }
 async function openChats() {
   await renderChatList();
-  document.getElementById('chats').classList.add('show');
+  document.getElementById('chats').classList.add('show'); updateScrollLock();
 }
-function closeChats() { document.getElementById('chats').classList.remove('show'); convId = null; }
+function closeChats() { document.getElementById('chats').classList.remove('show'); convId = null; updateScrollLock(); }
 async function renderChatList() {
   chatList = (await api('/api/conversations')).conversations;
   document.getElementById('chatList').innerHTML = chatList.length
@@ -822,13 +822,13 @@ async function buyNow() {
   try {
     const r = await api('/api/orders', { method: 'POST', body: JSON.stringify({ item_id: detailItem.id }) });
     closeDetail(); orderDetail = null;
-    document.getElementById('orders').classList.add('show');
+    document.getElementById('orders').classList.add('show'); updateScrollLock();
     await renderOrders();
     await openOrder(r.order.id);
     toast('下单成功，请完成支付');
   } catch (e) { toast(e.message); }
 }
-function closeOrders() { document.getElementById('orders').classList.remove('show'); }
+function closeOrders() { document.getElementById('orders').classList.remove('show'); updateScrollLock(); }
 function setOrderTab(tab) {
   orderTab = tab;
   ['all', 'buyer', 'seller'].forEach(t =>
@@ -1006,7 +1006,7 @@ async function renderAdmin() {
         <button class="btn btn-primary btn-sm" onclick="handleReport(${x.id},'handled')">标记已处理</button>
         <button class="btn btn-ghost btn-sm" onclick="handleReport(${x.id},'resolved')">标记已解决</button></div>` : ''}
     </div>`).join('') || '<div class="empty">暂无举报</div>';
-  document.getElementById('adminView').classList.add('show');
+  document.getElementById('adminView').classList.add('show'); updateScrollLock();
 }
 async function handleReport(id, status) {
   const note = prompt('处理说明') || '';
@@ -1068,7 +1068,7 @@ function syncLoginUI() {
     document.getElementById('uidLine').style.display = 'none';
   }
 }
-function showProfile() { pushPage('profile'); document.getElementById('profile').classList.add('show'); showProfileMain(); }
+function showProfile() { pushPage('profile'); document.getElementById('profile').classList.add('show'); showProfileMain(); updateScrollLock(); }
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
@@ -1082,9 +1082,61 @@ function openLogin(hint) {
   document.getElementById('pwdConfirmField').style.display = 'none';
   document.getElementById('nickField').style.display = 'none';
   document.getElementById('lgSwitch').textContent = '没有账号？去注册';
-  document.getElementById('loginMask').classList.add('show');
+  document.getElementById('loginMask').classList.add('show'); updateScrollLock();
 }
-function closeLogin() { document.getElementById('loginMask').classList.remove('show'); }
+function closeLogin() { document.getElementById('loginMask').classList.remove('show'); updateScrollLock(); }
+
+/* ── demo HTML 兼容桥接（补齐 HTML onclick 引用的函数，BUG-01 阻断级修复） ── */
+function onUserBtn() { showProfile(); }
+function goHome() {
+  ['detail','chats','orders','adminView'].forEach(id => document.getElementById(id).classList.remove('show'));
+  document.getElementById('profile').classList.remove('show');
+  resetStack(); page = 1; catSel.clear(); priceSel = ''; kw = '';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('sortSel').value = '';
+  updateFilterBtn(); render(); window.scrollTo(0, 0);
+}
+function setSort(v) { sortMode = v; page = 1; render(); }
+function toggleFilter() {
+  const p = document.getElementById('filterPanel');
+  p.style.display = p.style.display === 'none' ? '' : 'none';
+}
+function showMgmt() { hideViews('profileMgmt'); renderMyItems(); }
+function showHist() { showHistory(); }
+function hideProfile() {
+  document.getElementById('profile').classList.remove('show');
+  popPage(); render();
+}
+function showMyItems() { hideViews('profileMgmt'); renderMyItems(); }
+function renderFavs() { showFavs(); }
+function loginWeChat() { toast('微信登录：上线后接入微信开放平台'); }
+function previewVid(input) { toast('视频上传：本阶段未开放'); }
+function openNick() {
+  if (!session) { openLogin('修改昵称需先登录'); return; }
+  document.getElementById('nk_nick').value = session.nick;
+  pushPage('nick');
+  document.getElementById('nickMask').classList.add('show');
+}
+async function submitNick() {
+  const nick = document.getElementById('nk_nick').value.trim();
+  if (!nick) { alert('昵称不能为空'); return; }
+  if (nick.length > 12) { alert('昵称最多 12 字'); return; }
+  try {
+    await api('/api/me/nick', { method: 'PATCH', body: JSON.stringify({ nick }) });
+    session.nick = nick;
+    document.getElementById('nickMask').classList.remove('show');
+    popPage();
+    syncLoginUI();
+    toast('昵称已修改');
+  } catch (e) { alert(e.message); }
+}
+function backFromNick() { popPage(); }
+
+/* ── 滚动锁（弹窗打开时页面不滑动） ── */
+function updateScrollLock() {
+  const open = document.querySelector('.mask.show, .detail.show');
+  document.body.style.overflow = open ? 'hidden' : '';
+}
 
 /* ── 启动 ── */
 (async function init() {
