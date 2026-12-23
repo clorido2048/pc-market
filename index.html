@@ -27,21 +27,17 @@
         <option value="">默认排序</option><option value="asc">价格低→高</option><option value="desc">价格高→低</option>
       </select>
     </div>
-    <div id="filterPanel" class="filter-panel" style="display:none">
-      <div class="f-title">物品种类</div>
-      <div id="catChips" class="chips"></div>
-      <div class="f-title">价格区间</div>
-      <select id="priceRange">
-        <option value="">全部价格</option><option value="0-500">500 以下</option>
-        <option value="500-2000">500 - 2000</option><option value="2000-5000">2000 - 5000</option>
-        <option value="5000-">5000 以上</option>
-      </select>
-      <div class="f-actions">
-        <button class="btn btn-primary btn-sm" onclick="applyFilter()">确定</button>
-        <button class="btn btn-ghost btn-sm" onclick="clearFilter()">清除</button>
+    <!-- 筛选面板（默认展开，对齐 demo 视觉） -->
+    <div id="filterPanel" class="filter-panel">
+      <div class="chips-row">
+        <div id="catChips" class="chips"></div>
+        <select id="priceRange" class="price-sel" onchange="applyFilter()">
+          <option value="">全部价格</option><option value="0-500">500 以下</option>
+          <option value="500-2000">500 - 2000</option><option value="2000-5000">2000 - 5000</option>
+          <option value="5000-">5000 以上</option>
+        </select>
       </div>
     </div>
-    <div id="homeFilterBtn" class="btn btn-ghost btn-sm" style="margin:8px 16px;display:inline-block" onclick="toggleFilter()">筛选</div>
     <div id="grid" class="grid"></div>
   </section>
 

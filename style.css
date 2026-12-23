@@ -24,6 +24,8 @@ button:focus-visible{box-shadow:0 0 0 3px rgba(26,115,232,.35)}
 .filter-panel{max-width:480px;margin:0 auto;background:#fff;padding:12px 16px;border-bottom:1px solid #e5e6eb}
 .f-title{font-size:13px;font-weight:600;margin:8px 0 6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.price-sel{height:30px;border:1px solid #d9dade;border-radius:15px;padding:0 10px;font-size:12px;background:#fff;color:#333;outline:none;font-family:inherit}
 .chip{font-size:12px;padding:5px 12px;border-radius:14px;border:1px solid #d9dade;background:#fff;color:#555;cursor:pointer;font-family:inherit}
 .chip.on{background:#e8f0fe;border-color:#1a73e8;color:#1a73e8;font-weight:600}
 .f-actions{display:flex;gap:10px;margin-top:12px}

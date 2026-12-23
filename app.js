@@ -93,14 +93,11 @@ function renderChips() {
 }
 function toggleCat(c) { state.filters.cats.has(c) ? state.filters.cats.delete(c) : state.filters.cats.add(c); renderChips(); }
 function toggleFilter() {
-  if (state.view !== 'home') go('home');
   const p = document.getElementById('filterPanel');
   p.style.display = p.style.display === 'none' ? '' : 'none';
-  if (p.style.display === '') document.getElementById('priceRange').value = state.filters.price;
 }
 function applyFilter() {
   state.filters.price = document.getElementById('priceRange').value;
-  document.getElementById('filterPanel').style.display = 'none';
   renderHome();
 }
 function clearFilter() {
