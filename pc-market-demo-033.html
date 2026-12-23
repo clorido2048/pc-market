@@ -477,6 +477,8 @@
 </div>
 
 <!-- 取消收藏提示条 -->
+<!-- 浮动关闭按钮（任何弹窗/视图打开时显示） -->
+<button id="fabClose" onclick="closeAllOverlays()" style="display:none;position:fixed;top:60px;right:12px;z-index:9999;width:36px;height:36px;border-radius:50%;border:none;background:#222;color:#fff;font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)">×</button>
 <div class="toast" id="toast"></div>
 
 <!-- 登录/注册弹窗 -->
@@ -1132,10 +1134,19 @@ async function submitNick() {
 }
 function backFromNick() { popPage(); }
 
-/* ── 滚动锁（弹窗打开时页面不滑动） ── */
+/* ── 滚动锁 + 浮动关闭按钮（弹窗/视图打开时显示，Esc 可强关） ── */
 function updateScrollLock() {
   const open = document.querySelector('.mask.show, .detail.show');
   document.body.style.overflow = open ? 'hidden' : '';
+  const fab = document.getElementById('fabClose');
+  if (fab) fab.style.display = open ? '' : 'none';
+}
+function closeAllOverlays() {
+  document.querySelectorAll('.mask.show').forEach(m => m.classList.remove('show'));
+  document.querySelectorAll('.detail.show').forEach(d => d.classList.remove('show'));
+  document.getElementById('profile').classList.remove('show');
+  pageStack = [];
+  updateScrollLock();
 }
 
 /* ── 启动 ── */
@@ -1148,6 +1159,7 @@ function updateScrollLock() {
   document.getElementById('mask').addEventListener('click', e => { if (e.target.id === 'mask') backFromPage(); });
   document.getElementById('loginMask').addEventListener('click', e => { if (e.target.id === 'loginMask') backFromPage(); });
   document.getElementById('nickMask').addEventListener('click', e => { if (e.target.id === 'nickMask') backFromPage(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAllOverlays(); });
 })();
 </script>
 </body>
