@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PC二手集市 · 从纯前端 Demo 到可交易 MVP 的制作思路</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#fff; --ink:#1e2433; --muted:#667085; --line:#e5e8f0;
+    --brand:#4f46e5; --brand-soft:#eef2ff; --ok:#0f9d6e; --ok-soft:#e8f8f1;
+    --warn:#d97706; --warn-soft:#fff5e6; --danger:#dc2626; --danger-soft:#fef0f0;
+    --code:#f2f4f8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;font-size:15px}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 24px 80px}
+  header.hero{background:linear-gradient(135deg,#312e81 0%,#4f46e5 55%,#6366f1 100%);color:#fff;border-radius:18px;padding:40px 44px;box-shadow:0 12px 32px rgba(79,70,229,.18)}
+  header.hero .kicker{font-size:12px;letter-spacing:2px;text-transform:uppercase;opacity:.78;font-weight:600}
+  header.hero h1{margin:10px 0 12px;font-size:30px;line-height:1.35;letter-spacing:-.3px}
+  header.hero p{margin:0;opacity:.9;max-width:760px}
+  .hero-meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+  .hero-meta span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);padding:5px 12px;border-radius:999px;font-size:12px}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 24px;margin:22px 0;display:flex;flex-wrap:wrap;gap:8px 18px}
+  nav.toc a{color:var(--brand);text-decoration:none;font-size:13px;font-weight:500}
+  nav.toc a:hover{text-decoration:underline}
+  section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:30px 34px;margin:20px 0}
+  h2{margin:0 0 18px;font-size:21px;display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:2px solid var(--brand-soft)}
+  h2 .num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--brand);color:#fff;font-size:14px;flex:none}
+  h3{margin:24px 0 10px;font-size:16px;color:#312e81}
+  h4{margin:16px 0 8px;font-size:14px;color:#374151}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0;padding-left:22px}
+  li{margin:6px 0}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:#f8f9fc;font-weight:600;color:#344054}
+  tr:nth-child(even) td{background:#fcfcfe}
+  code{background:var(--code);padding:2px 6px;border-radius:5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:#b42318}
+  pre{background:#1e2233;color:#e6e9f5;padding:16px 18px;border-radius:10px;overflow:auto;font-size:12.5px;line-height:1.6;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{background:none;color:inherit;padding:0}
+  .callout{border-left:4px solid var(--brand);background:var(--brand-soft);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+  .callout.ok{border-color:var(--ok);background:var(--ok-soft)}
+  .callout.danger{border-color:var(--danger);background:var(--danger-soft)}
+  .tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .t-p0{background:var(--danger-soft);color:var(--danger)}
+  .t-p1{background:var(--warn-soft);color:var(--warn)}
+  .t-p2{background:var(--brand-soft);color:var(--brand)}
+  .t-ok{background:var(--ok-soft);color:var(--ok)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .box{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:#fcfcfe}
+  .box h4{margin-top:0}
+  .steps{counter-reset:s;list-style:none;padding:0}
+  .steps>li{position:relative;padding:16px 18px 16px 56px;border:1px solid var(--line);border-radius:12px;margin:12px 0;background:#fcfcfe}
+  .steps>li:before{counter-increment:s;content:counter(s);position:absolute;left:16px;top:16px;width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+  .steps>li strong{display:block;font-size:15px;margin-bottom:4px}
+  figure{margin:18px 0;text-align:center}
+  figure svg{max-width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:#fcfcfe}
+  figcaption{font-size:12.5px;color:var(--muted);margin-top:8px}
+  .checklist{list-style:none;padding:0}
+  .checklist li{padding:6px 0 6px 26px;position:relative}
+  .checklist li:before{content:"☐";position:absolute;left:2px;color:var(--brand);font-weight:700}
+  footer{text-align:center;color:var(--muted);font-size:12.5px;padding-top:10px}
+  @media(max-width:760px){.wrap{padding:16px 12px 50px}header.hero{padding:26px 22px}header.hero h1{font-size:23px}section{padding:22px 18px}.grid2{grid-template-columns:1fr}table{font-size:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker">IMPLEMENTATION PLAYBOOK</div>
+  <h1>PC二手集市 · 从纯前端 Demo 到可交易 MVP 的制作思路</h1>
+  <p>一套可复用的方法论：如何先做功能差距诊断、按交易闭环排优先级、设计数据模型与状态机、用最小成本搭起全栈 MVP，并通过端到端验收把风险挡在上线前。</p>
+  <div class="hero-meta">
+    <span>起点：单文件 HTML + localStorage</span>
+    <span>目标：FastAPI + SQLite 全栈闭环</span>
+    <span>五步实施顺序</span>
+    <span>11 张核心表 · 50+ 接口</span>
+    <span>75 条端到端验收</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#s1">① 差距诊断</a>
+  <a href="#s2">② 设计原则</a>
+  <a href="#s3">③ 五步实施顺序</a>
+  <a href="#s4">④ 架构与数据模型</a>
+  <a href="#s5">⑤ 前端改造</a>
+  <a href="#s6">⑥ 验收策略</a>
+  <a href="#s7">⑦ 真实踩坑记录</a>
+  <a href="#s8">⑧ 上线前剩余清单</a>
+  <a href="#s9">⑨ 复用 Checklist</a>
+</nav>
+
+<section id="s1">
+<h2><span class="num">1</span>起点与差距诊断：先搞清楚「到底缺什么」</h2>
+<p>动手写代码前，第一步不是急着设计，而是对现有原型做<strong>源码级审计</strong>。原页面是单文件 SPA（约 1500 行 HTML/CSS/JS，全部数据存 <code>localStorage</code>），主流程体验完整，容易让人误以为「只差接个后端」。实际检索后发现，交易链路相关代码为 <strong>0</strong>。</p>
+
+<h3>诊断方法（三步）</h3>
+<ol>
+  <li><strong>扫函数与交互入口</strong>：<code>grep</code> 所有 <code>function</code>、<code>alert(</code>、<code>TODO</code>、<code>占位</code>、<code>开发中</code>，定位写死的假功能。</li>
+  <li><strong>扫业务关键词</strong>：检索「订单 / 支付 / 购物车 / 评价 / 物流 / 聊天 / 私信 / 举报 / 认证 / 验机 / 议价 / 担保 / 退款 / 客服 / 信用」，看命中率。原页面除详情页一行静态文案外全部落空。</li>
+  <li><strong>按用户旅程画断点图</strong>：把「浏览 → 沟通 → 下单 → 支付 → 履约 → 售后 → 治理」逐节点标注有无，一眼看出缺口集中在哪一段。</li>
+</ol>
+
+<figure>
+<svg viewBox="0 0 960 210" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#94a3b8"/></marker></defs>
+  <text x="16" y="26" font-size="14" font-weight="700" fill="#1e2433">交易链路覆盖断点（绿=原型已有，红=完全缺失）</text>
+  <g font-family="sans-serif" font-size="13" text-anchor="middle">
+    <rect x="16" y="52" width="104" height="72" rx="10" fill="#e8f8f1" stroke="#0f9d6e"/><text x="68" y="80" fill="#0f9d6e" font-weight="700">浏览筛选</text><text x="68" y="102" fill="#0f9d6e" font-size="11">已有 ✓</text>
+    <rect x="150" y="52" width="104" height="72" rx="10" fill="#fef0f0" stroke="#dc2626"/><text x="202" y="80" fill="#dc2626" font-weight="700">沟通议价</text><text x="202" y="102" fill="#dc2626" font-size="11">仅 alert</text>
+    <rect x="284" y="52" width="104" height="72" rx="10" fill="#fef0f0" stroke="#dc2626"/><text x="336" y="80" fill="#dc2626" font-weight="700">下单支付</text><text x="336" y="102" fill="#dc2626" font-size="11">仅 alert</text>
+    <rect x="418" y="52" width="104" height="72" rx="10" fill="#fef0f0" stroke="#dc2626"/><text x="470" y="80" fill="#dc2626" font-weight="700">担保托管</text><text x="470" y="102" fill="#dc2626" font-size="11">缺失</text>
+    <rect x="552" y="52" width="104" height="72" rx="10" fill="#fef0f0" stroke="#dc2626"/><text x="604" y="80" fill="#dc2626" font-weight="700">物流履约</text><text x="604" y="102" fill="#dc2626" font-size="11">缺失</text>
+    <rect x="686" y="52" width="104" height="72" rx="10" fill="#fef0f0" stroke="#dc2626"/><text x="738" y="80" fill="#dc2626" font-weight="700">评价信用</text><text x="738" y="102" fill="#dc2626" font-size="11">缺失</text>
+    <rect x="820" y="52" width="124" height="72" rx="10" fill="#fef0f0" stroke="#dc2626"/><text x="882" y="80" fill="#dc2626" font-weight="700">举报治理</text><text x="882" y="102" fill="#dc2626" font-size="11">缺失</text>
+  </g>
+  <g stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ar)">
+    <line x1="121" y1="88" x2="148" y2="88"/><line x1="255" y1="88" x2="282" y2="88"/>
+    <line x1="389" y1="88" x2="416" y2="88"/><line x1="523" y1="88" x2="550" y2="88"/>
+    <line x1="657" y1="88" x2="684" y2="88"/><line x1="791" y1="88" x2="818" y2="88"/>
+  </g>
+  <text x="16" y="166" font-size="12.5" fill="#667085">结论：原型只是「商品信息本地增删改查」，不是二手交易网站；缺口不在 UI，而在服务端状态与资金。</text>
+  <text x="16" y="188" font-size="12.5" fill="#667085">另查明 5 处写死占位：联系卖家、立即购买、卖家信用栏、微信一键登录、昵称 30 天冷却（文案有、代码未启用）。</text>
+</svg>
+<figcaption>图 1：对照源码标注的功能覆盖断点</figcaption>
+</figure>
+
+<div class="callout warn"><strong>关键判断</strong>：原型的卡片、搜索、筛选、图集、发布、收藏、历史、导航栈已经做得不错，<strong>不要推倒重做 UI</strong>。MVP 的重点是把「本地假状态」换成「服务端真状态」，再沿交易链路补齐缺失环节。</div>
+</section>
+
+<section id="s2">
+<h2><span class="num">2</span>设计原则：为什么按这个顺序做</h2>
+<p>五步顺序 <strong>① 服务端鉴权 → ② 私信咨询 → ③ 订单 + 支付担保 → ④ 物流与确认收货 → ⑤ 评价 / 信用 / 举报</strong> 不是随意排的，它同时满足「依赖先后」与「风险从高到低」两条约束：</p>
+<ul>
+  <li><strong>依赖链不可逆</strong>：私信要识别买卖双方身份；订单要绑定买家/卖家和商品归属；放款要依赖订单状态；评价只能挂在已完成订单上；举报要关联用户与商品。没有服务端身份，后面每一步都是空中楼阁。</li>
+  <li><strong>先解最高风险</strong>：原型最致命的问题是密码明文存在 <code>localStorage</code>、数据可按账号随意伪造。鉴权是所有权限校验的地基。</li>
+  <li><strong>资金状态先行</strong>：二手交易的核心信任成本在「钱货两清」。先设计担保资金流水，再写前端按钮，避免后期在 UI 里补资金逻辑导致账目对不上。</li>
+  <li><strong>每个阶段都可独立运行验收</strong>：每完成一步就跑一轮测试，故障隔离在单层，不要攒到最后联调。</li>
+</ul>
+
+<div class="grid2">
+  <div class="box"><h4>技术选型（最小可行）</h4>
+    <ul>
+      <li><strong>FastAPI</strong>：自带数据校验、依赖注入、OpenAPI 文档，写 REST 接口成本最低</li>
+      <li><strong>SQLite + WAL</strong>：单文件零运维，事务支持足够支撑 MVP；表结构可平滑迁到 PostgreSQL</li>
+      <li><strong>原生 HTML/CSS/JS</strong>：沿用原型视觉，免构建链，改一处即生效</li>
+      <li><strong>HttpOnly Cookie 会话</strong>：比前端存 token 抗 XSS 窃取</li>
+    </ul>
+  </div>
+  <div class="box"><h4>刻意划清的边界</h4>
+    <ul>
+      <li>支付用<strong>虚拟钱包 + 模拟充值</strong>，不接真实支付网关，但资金流水按真实担保逻辑记账</li>
+      <li>物流轨迹按发货时间生成模拟节点，接口预留真实快递查询替换点</li>
+      <li>不做短信验证码、实名、芝麻信用、风控引擎（属上线阶段）</li>
+      <li>管理员为种子账号，举报后台走同一套 <code>require_admin</code> 权限</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section id="s3">
+<h2><span class="num">3</span>五步实施顺序：每一步做什么、怎么设计</h2>
+
+<ol class="steps">
+  <li><strong>① 服务端鉴权：把「假账号」换成真身份</strong>
+    <ul>
+      <li>用户表存 <code>uid</code>（U + 12 位去歧义字符）、<code>phone</code> 唯一、<code>pwd_hash</code>（<code>PBKDF2-HMAC-SHA256</code>，16 字节随机盐，20 万次迭代）、<code>balance</code>、<code>nick_at</code>。</li>
+      <li>登录生成高熵随机 token 写入 <code>sessions</code> 表（7 天有效），通过 <code>Set-Cookie: sid=...; HttpOnly; SameSite=Lax</code> 下发。</li>
+      <li>用三层依赖做权限：<code>optional_user</code>（读公开数据可匿名）→ <code>require_user</code>（401）→ <code>require_admin</code>（403）。</li>
+      <li>所有业务表带 <code>user_id</code> 外键，收藏/历史/私信/订单全部按当前会话用户过滤，彻底消除原型「按手机号拼 localStorage 键」的越权隐患。</li>
+      <li>顺手把原型写死的「昵称 30 天冷却」真正实现：校验 <code>nick_at</code>，30 天内二次修改返回 429/400。</li>
+    </ul>
+  </li>
+  <li><strong>② 私信咨询：让买卖双方能对话</strong>
+    <ul>
+      <li><code>conversations</code> 表以 <code>(item_id, buyer_id, seller_id)</code> 建唯一约束，同一买家对同一商品只生成一条会话，避免重复开聊。</li>
+      <li><code>messages</code> 表记 <code>sender_id / content / kind / read_at</code>；未读计数用 <code>read_at IS NULL AND sender_id != 当前用户</code> 统计。</li>
+      <li><strong>越权是第一优先级</strong>：读取消息、发消息、标记已读前，都必须校验「当前用户是该会话的 buyer 或 seller」，否则 403。</li>
+      <li>前端在商品详情接「联系卖家」按钮 → 打开会话 → 消息中心；未读角标按会话实时汇总。</li>
+    </ul>
+  </li>
+  <li><strong>③ 订单 + 支付担保：钱先放平台，不放任直转</strong>
+    <ul>
+      <li>下单三道锁：商品必须在售、<strong>禁止购买自己发布的商品</strong>、同一商品不允许存在进行中订单（<code>pending_pay / pending_ship / pending_receive</code>），防重复占单。</li>
+      <li>订单快照保存 <code>item_name / price</code>，后续改价或下架不影响已成立订单。</li>
+      <li>支付用条件更新 <code>UPDATE ... WHERE id=? AND status='pending_pay'</code> 校验 <code>rowcount == 1</code>，防并发重复扣款；余额不足返回明确错误并引导充值。</li>
+      <li><strong>核心是 <code>escrow_ledger</code> 资金流水表</strong>：每一笔钱都有 <code>order_id / user_id / amount / direction / note</code>。平台托管余额 = <code>SUM(in) - SUM(out) - SUM(refund)</code>，而不是另设一个容易改错的数字字段。账永远能从流水重算。</li>
+    </ul>
+  </li>
+  <li><strong>④ 物流与确认收货：完成钱货两清</strong>
+    <ul>
+      <li>卖家发货必填快递公司与运单号，写入 <code>carrier / tracking_no / shipped_at</code>，状态转 <code>pending_receive</code>。</li>
+      <li>买家确认收货后状态转 <code>completed</code>，同时记一笔 <code>direction='out'</code> 流水，把托管款放款给卖家。</li>
+      <li><strong>超时兜底</strong>：<code>auto_confirm_if_expired()</code> 在查询订单时检查发货满 7 天仍未确认，自动完成并放款；发货前取消或售后退款记 <code>direction='refund'</code> 原路退回买家。</li>
+      <li>物流轨迹接口按发货时间生成「已揽收 → 运输中 → 派送中 → 已签收」模拟节点，前端时间轴展示。</li>
+    </ul>
+  </li>
+  <li><strong>⑤ 评价 / 信用 / 举报：建立信任与治理</strong>
+    <ul>
+      <li>评价仅允许已完成订单的买家提交，<code>order_id UNIQUE</code> 防重复评价；评分 1–5 星 + 文字。</li>
+      <li>信用分不存死值，实时由评价聚合：<code>score = AVG(rating) × 20</code>，同时给出好评率、评价数、已完成成交数，展示在<strong>公开卖家档案页</strong>。</li>
+      <li>举报表支持商品/用户两类目标，记录原因与详情；<code>require_admin</code> 保护的处理接口可更新状态与处理说明。</li>
+    </ul>
+  </li>
+</ol>
+
+<h3>订单状态机与担保资金流向</h3>
+<figure>
+<svg viewBox="0 0 960 250" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#64748b"/></marker></defs>
+  <g font-family="sans-serif" font-size="12.5" text-anchor="middle">
+    <rect x="14" y="56" width="122" height="58" rx="9" fill="#eef2ff" stroke="#4f46e5"/><text x="75" y="80" font-weight="700" fill="#312e81">pending_pay</text><text x="75" y="99" fill="#4f46e5">待付款</text>
+    <rect x="180" y="56" width="122" height="58" rx="9" fill="#fff5e6" stroke="#d97706"/><text x="241" y="80" font-weight="700" fill="#92400e">pending_ship</text><text x="241" y="99" fill="#d97706">待发货 · 已托管</text>
+    <rect x="346" y="56" width="132" height="58" rx="9" fill="#fff5e6" stroke="#d97706"/><text x="412" y="80" font-weight="700" fill="#92400e">pending_receive</text><text x="412" y="99" fill="#d97706">待收货 · 已托管</text>
+    <rect x="522" y="56" width="122" height="58" rx="9" fill="#e8f8f1" stroke="#0f9d6e"/><text x="583" y="80" font-weight="700" fill="#065f46">completed</text><text x="583" y="99" fill="#0f9d6e">已完成 · 放款</text>
+    <rect x="720" y="56" width="118" height="58" rx="9" fill="#fef0f0" stroke="#dc2626"/><text x="779" y="80" font-weight="700" fill="#991b1b">refunded</text><text x="779" y="99" fill="#dc2626">已退款 · 退回</text>
+    <rect x="720" y="150" width="118" height="52" rx="9" fill="#f1f5f9" stroke="#94a3b8"/><text x="779" y="174" font-weight="700" fill="#475569">cancelled</text><text x="779" y="192" fill="#64748b">未付款取消</text>
+  </g>
+  <g stroke="#64748b" stroke-width="1.5" fill="none" marker-end="url(#ar2)">
+    <path d="M136,85 L178,85"/><path d="M302,85 L344,85"/><path d="M478,85 L520,85"/>
+    <path d="M412,114 C412,145 760,140 776,148"/>
+    <path d="M241,114 C241,142 740,190 718,180"/>
+    <path d="M75,114 C75,168 680,205 718,184"/>
+  </g>
+  <g font-family="sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">
+    <text x="157" y="76">pay · in</text><text x="323" y="76">ship</text><text x="499" y="76">confirm · out</text>
+    <text x="600" y="138">refund · refund</text><text x="480" y="166">发货前取消 → 退款</text>
+  </g>
+  <text x="14" y="32" font-size="14" font-weight="700" fill="#1e2433">订单状态机 + 资金流水方向（所有资金变动只通过 ledger 记账）</text>
+  <text x="14" y="230" font-size="12" fill="#667085">托管余额 = SUM(in) − SUM(out) − SUM(refund)；每个状态迁移都用条件 UPDATE + rowcount 校验，防并发重复操作。</text>
+</svg>
+<figcaption>图 2：订单状态机与担保托管资金流向</figcaption>
+</figure>
+</section>
+
+<section id="s4">
+<h2><span class="num">4</span>架构与数据模型：11 张表撑起完整闭环</h2>
+<p>目录保持极简：<code>db.py</code>（建表、种子数据、连接与密码哈希）、<code>app.py</code>（全部 API 与业务规则）、<code>static/</code>（前端三件套）、<code>data/market.db</code>（数据）、<code>uploads/</code>（图片）。</p>
+
+<table>
+<thead><tr><th>表</th><th>职责</th><th>关键约束 / 设计点</th></tr></thead>
+<tbody>
+<tr><td><code>users</code></td><td>用户与钱包</td><td><code>phone UNIQUE</code>、<code>uid UNIQUE</code>、PBKDF2 哈希、<code>nick_at</code> 冷却、<code>is_admin</code></td></tr>
+<tr><td><code>sessions</code></td><td>服务端会话</td><td><code>token PK</code>、<code>expires_at</code>，HttpOnly Cookie 关联</td></tr>
+<tr><td><code>items</code></td><td>商品</td><td><code>status=on/off</code>、图片/视频 JSON 数组、<code>seller_id</code> 归属、<code>views</code></td></tr>
+<tr><td><code>favorites</code> / <code>histories</code></td><td>收藏与浏览历史</td><td><code>(user_id, item_id)</code> 复合主键，天然去重、按用户隔离</td></tr>
+<tr><td><code>conversations</code></td><td>私信会话</td><td><code>UNIQUE(item_id, buyer_id, seller_id)</code></td></tr>
+<tr><td><code>messages</code></td><td>消息</td><td><code>read_at</code> 支持未读计数与已读标记</td></tr>
+<tr><td><code>orders</code></td><td>订单</td><td>状态机字段、商品快照、<code>paid_at / shipped_at / completed_at / closed_at</code></td></tr>
+<tr><td><code>escrow_ledger</code></td><td>担保资金流水</td><td><code>direction ∈ {in, out, refund}</code>，托管总额由流水汇总</td></tr>
+<tr><td><code>reviews</code></td><td>评价</td><td><code>order_id UNIQUE</code> 保证一单一评</td></tr>
+<tr><td><code>reports</code></td><td>举报</td><td><code>target_type + target_id</code>、<code>status</code> 与处理说明</td></tr>
+</tbody>
+</table>
+
+<h3>接口分层（约 50 个端点，按模块成套设计）</h3>
+<table>
+<thead><tr><th>模块</th><th>代表性接口</th><th>权限</th></tr></thead>
+<tbody>
+<tr><td>鉴权与账户</td><td><code>POST /api/auth/register|login|logout</code>、<code>GET /api/me</code>、<code>PATCH /api/me/nick</code>、<code>POST /api/wallet/topup</code></td><td>登录态 / 匿名</td></tr>
+<tr><td>商品</td><td><code>GET|POST /api/items</code>、<code>GET|PATCH|DELETE /api/items/{id}</code>、<code>POST /api/items/{id}/toggle</code>、<code>POST /api/items/upload</code></td><td>读公开 / 写需归属校验</td></tr>
+<tr><td>收藏与历史</td><td><code>GET|POST|DELETE /api/favorites</code>、<code>GET|POST|DELETE /api/history</code></td><td>登录态</td></tr>
+<tr><td>私信</td><td><code>GET|POST /api/conversations</code>、<code>GET|POST /api/conversations/{id}/messages</code>、<code>POST .../read</code></td><td>会话参与方</td></tr>
+<tr><td>订单与担保</td><td><code>POST /api/orders</code>、<code>GET /api/orders</code>、<code>.../pay|ship|confirm|cancel|refund|tracking|review</code></td><td>按角色 + 状态双重校验</td></tr>
+<tr><td>信用与治理</td><td><code>GET /api/users/{id}/profile</code>、<code>POST|GET /api/reports</code>、<code>GET /api/admin/reports</code>、<code>PATCH /api/admin/reports/{id}</code></td><td>公开 / 登录 / 管理员</td></tr>
+</tbody>
+</table>
+
+<div class="callout"><strong>一个容易忽略的工程点</strong>：FastAPI 依赖生成器 <code>yield</code> 之后执行的 <code>commit()</code> 发生在响应发出之后。若紧随其后的请求立刻读取刚写入的会话，会读不到而误判未登录。解决方式是用中间件在响应返回前显式提交事务（<code>request.state.db</code> + <code>try/except</code> 回滚），不要用「依赖退出时提交」承担写入可见性。另外 SQLite 连接要设 <code>check_same_thread=False</code> 与 <code>WAL</code>，避免异步多线程请求触发 <code>database is locked</code>。</div>
+</section>
+
+<section id="s5">
+<h2><span class="num">5</span>前端改造思路：保住体验，换掉内核</h2>
+<ul>
+  <li><strong>视图结构</strong>：单页四视图 <code>home / profile / chats / orders</code>，顶部栏 + 底部导航 + 弹窗层；沿用原型配色、卡片栅格与移动端断点，降低迁移成本。</li>
+  <li><strong>状态收敛</strong>：全局 <code>state</code> 只存 <code>me / items / detailItem / view / filters</code>；所有持久化读写统一封装成 <code>api(path, options)</code>，删除全部 <code>localStorage</code> 账号与商品逻辑，仅保留游客浏览历史在内存。</li>
+  <li><strong>XSS 防线</strong>：后端可原样存储用户输入，但前端所有动态文本必须走 <code>esc()</code>（<code>&lt; &gt; &amp; " '</code> 转义）后再拼 <code>innerHTML</code>；图片 <code>src</code> 只允许站点内 <code>/uploads/</code> 或 <code>/static/</code> 路径，防 <code>javascript:</code> 与 <code>onerror</code> 注入。</li>
+  <li><strong>上传改造</strong>：原型把图片 Base64 塞进 <code>localStorage</code>，视频限 4MB 且配额满即丢数据；MVP 改为 multipart 上传服务端，白名单 PNG/JPG/WEBP/GIF、限 5MB、随机文件名，SVG 一律拒绝。</li>
+  <li><strong>交易 UI 增量</strong>：详情接「联系卖家」「立即购买」；消息中心双栏会话；订单中心按买家/卖家/全部筛选，订单详情展示担保流水与模拟物流时间轴；卖家档案展示信用分与评价；商品/用户页加举报入口；管理员后台处理举报。</li>
+  <li><strong>响应式</strong>：390px / 320px 窄屏下顶栏按钮折叠或隐藏次要入口，避免横向溢出。</li>
+</ul>
+</section>
+
+<section id="s6">
+<h2><span class="num">6</span>验收策略：75 条用例分层验证，不靠「点几下试试」</h2>
+<p>用一套自动化脚本（<code>requests</code> 跑 API + <code>Playwright</code> 跑真实 Chromium）覆盖两条线：</p>
+<table>
+<thead><tr><th>层次</th><th>条数</th><th>重点验证</th></tr></thead>
+<tbody>
+<tr><td>API 权限与业务规则</td><td>约 55</td><td>重复注册、会话立即可见、昵称冷却、自买拦截、重复下单/支付、越权发货/确认/读消息、管理员鉴权、SVG 上传拒绝、删除有订单商品冲突</td></tr>
+<tr><td>真实浏览器 UI</td><td>约 20</td><td>登录态保持、搜索筛选分页、私信收发、下单支付发货确认收货评价全链路、XSS 注入不执行、390px 与 320px 无横向溢出、控制台零错误</td></tr>
+</tbody>
+</table>
+<p><strong>资金守恒断言</strong>是验收核心：每完成一笔支付/取消/退款/放款，同时核对买家余额、卖家余额、<code>escrow_ledger</code> 汇总与平台托管总额，确保没有凭空产生或消失的钱。</p>
+<div class="callout ok"><strong>验收价值</strong>：这套测试实际抓出了 3 个真缺陷——退款未冲减托管总额、前端缺少首页导航函数、窄屏顶栏溢出；以及 1 个事务提交时序问题。全部修复后再重置为干净演示数据交付。</div>
+</section>
+
+<section id="s7">
+<h2><span class="num">7</span>真实踩坑记录（照着做可少走弯路）</h2>
+<table>
+<thead><tr><th>现象</th><th>根因</th><th>解决</th></tr></thead>
+<tbody>
+<tr><td>并发请求报 <code>database is locked</code></td><td>SQLite 默认连接不允许跨线程复用，异步框架会在线程池执行依赖</td><td><code>connect()</code> 加 <code>check_same_thread=False</code>、<code>timeout=15</code>、<code>PRAGMA journal_mode=WAL</code></td></tr>
+<tr><td>登录成功，紧接着 <code>/api/me</code> 却返回未登录</td><td>FastAPI 依赖退出时的 <code>commit()</code> 晚于响应发送，下一请求读不到新会话</td><td>改用中间件在响应发出前显式 <code>commit()</code>，异常时 <code>rollback()</code></td></tr>
+<tr><td>退款后买家余额恢复，但平台托管总额没归零</td><td><code>escrow_balance</code> 只扣了 <code>in / out</code>，漏掉 <code>refund</code> 方向</td><td>托管公式统一为 <code>SUM(in) − SUM(out) − SUM(refund)</code></td></tr>
+<tr><td>前端点击「回首页」报函数未定义</td><td>新增视图切换后漏补全局导航入口</td><td>补齐 <code>goHome()</code> 并纳入浏览器端用例</td></tr>
+<tr><td>390px 窄屏出现横向滚动</td><td>顶栏操作按钮过多挤压宽度</td><td>小屏隐藏次要按钮 + 收紧 padding/gap，用脚本定位超宽元素后加媒体查询</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="s8">
+<h2><span class="num">8</span>MVP 之后：真正上线还要补什么</h2>
+<p>MVP 已经把业务闭环和资金账目跑通，但以下部分属于<strong>外部服务与合规</strong>，必须对接真实能力，不能靠模拟：</p>
+<div class="grid2">
+  <div class="box"><h4>必须替换的模拟项</h4>
+    <ul>
+      <li>虚拟钱包 → 微信支付 / 支付宝（含回调验签、幂等、对账）</li>
+      <li>模拟物流 → 快递 100 / 快递鸟轨迹查询与运费规则</li>
+      <li>账号密码登录 → 短信验证码 + 实名认证 + 信用授权</li>
+      <li>单文件 SQLite → PostgreSQL + 对象存储（OSS/COS）+ CDN</li>
+    </ul>
+  </div>
+  <div class="box"><h4>平台治理与合规</h4>
+    <ul>
+      <li>内容审核（违禁品、敏感词、盗图）与举报仲裁流程</li>
+      <li>风控反诈、限流防刷、异常交易预警</li>
+      <li>售后纠纷介入、退货运费责任判定</li>
+      <li>用户协议、隐私政策、交易保障协议、日志与数据备份</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section id="s9">
+<h2><span class="num">9</span>可复用 Checklist（换个品类也能照着做）</h2>
+<ul class="checklist">
+  <li>先用源码审计 + 关键词扫描 + 用户旅程断点图确认真实缺口，不凭界面观感判断完成度</li>
+  <li>按「身份 → 沟通 → 交易 → 履约 → 信任治理」的不可逆依赖链排实施顺序</li>
+  <li>服务端会话 + 密码加盐哈希，所有业务表按 user_id 隔离，三层权限依赖贯穿全部写接口</li>
+  <li>状态机每个迁移都做「身份校验 + 状态校验 + 条件 UPDATE + rowcount 校验」</li>
+  <li>涉及钱就用不可变流水表记账，余额与托管总额都可从流水重算，禁止直接改总数</li>
+  <li>前端只做展示与转义，所有判定与资金计算留在服务端</li>
+  <li>每阶段跑自动化回归，重点覆盖越权、并发重复提交、资金守恒与窄屏布局</li>
+  <li>明确标注哪些是演示模拟，把外部网关的替换点留在接口层而不是 UI 层</li>
+</ul>
+</section>
+
+<footer>PC二手集市 MVP 制作思路 · 基于实际开发过程与 75 条端到端验收结果整理</footer>
+
+</div>
+</body>
+</html>

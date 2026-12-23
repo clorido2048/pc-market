@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>刘转小站 · Demo</title>
+<!-- BUG-10：内联像素风 favicon，消除 /favicon.ico 404 -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='14' height='10' fill='%23111'/%3E%3Crect x='2' y='2' width='12' height='8' fill='%23D8F24A'/%3E%3Crect x='4' y='4' width='6' height='1' fill='%23111'/%3E%3Crect x='4' y='6' width='4' height='1' fill='%23111'/%3E%3Crect x='7' y='11' width='2' height='2' fill='%23111'/%3E%3Crect x='5' y='13' width='6' height='2' fill='%23111'/%3E%3C/svg%3E">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:"PingFang SC","Microsoft YaHei",sans-serif; background:#f4f5f7; color:#222;
+    -webkit-tap-highlight-color:transparent; /* 压掉手机点按时的灰色矩形闪烁 */
+
+  /* 顶部横栏：约1.5cm高（56px ≈ 1.47cm @96dpi） */
+  .topbar {
+    height:56px; background:#fff; border-bottom:1px solid #e5e6eb;
+    display:flex; align-items:center; gap:12px; padding:0 20px;
+    position:sticky; top:0; z-index:10;
+    max-width:480px; margin:0 auto; width:100%;
+  }
+  .logo { font-size:18px; font-weight:700; color:#1a73e8; white-space:nowrap; cursor:pointer; user-select:none; }
+  .logo:active { opacity:.6; }
+  /* 搜索栏：顶栏正下方，独立一行全宽 */
+  .search { position:relative; }
+  .searchbar { max-width:480px; margin:0 auto; padding:10px 16px 0; display:flex; gap:8px; align-items:center; }
+  .searchbar .search { flex:1; }
+  .searchbar select { height:34px; border:1px solid #d9dade; border-radius:17px; padding:0 10px; font-size:12px; background:#fff; color:#333; outline:none; font-family:inherit; }
+
+  /* 分类筛选面板 */
+  #filterPanel { max-width:480px; margin:0 auto; padding:12px 16px; background:#fff; border-bottom:1px solid #e5e6eb; }
+  .chip { font-size:12px; padding:5px 12px; border-radius:14px; border:1px solid #d9dade; background:#fff; color:#555; cursor:pointer; font-family:inherit; }
+  .chip:focus { outline:none; }
+  .chip:focus-visible { box-shadow:0 0 0 2px rgba(26,115,232,.35); }
+  .chip:active { box-shadow:0 0 0 2px rgba(26,115,232,.45); background:#e8f0fe; }
+  .chip.on { background:#e8f0fe; border-color:#1a73e8; color:#1a73e8; font-weight:600; }
+  .searchbar .search input { height:38px; font-size:14px; padding-left:36px; }
+  .search input {
+    width:100%; height:34px; border:1px solid #d9dade; border-radius:17px;
+    padding:0 16px 0 34px; font-size:13px; outline:none; background:#f7f8fa;
+  }
+  .search input:focus { border-color:#1a73e8; background:#fff; }
+  .search::before {
+    content:"🔍"; position:absolute; left:11px; top:7px; font-size:13px; opacity:.55;
+  }
+  .btn {
+    height:34px; padding:0 16px; border:none; border-radius:17px;
+    font-size:13px; cursor:pointer; white-space:nowrap; font-family:inherit;
+  }
+  /* 按下/聚焦提示：box-shadow 光环跟随圆角形状（替代浏览器默认的矩形 focus 描边） */
+  /* 全局压掉浏览器默认矩形描边，统一改用跟随形状的光环 */
+  button:focus, input:focus, select:focus, textarea:focus, .hist-sel:focus { outline:none; }
+  .btn:focus { outline:none; }
+  .btn:focus-visible { box-shadow:0 0 0 3px rgba(26,115,232,.35); }
+  .btn-primary:focus-visible { box-shadow:0 0 0 3px rgba(255,255,255,.65); } /* 蓝按钮聚焦用白色光环 */
+  .btn:active { box-shadow:0 0 0 3px rgba(26,115,232,.45); transform:scale(.96); transition:transform .08s; }
+  .btn-primary:active { box-shadow:0 0 0 3px rgba(255,255,255,.65); background:#1558b8; } /* 蓝按钮点按：白光环+加深 */
+  .btn-ghost:active { background:#e2e5ea; } /* 灰按钮点按：底色加深 */
+  .btn-primary { background:#1a73e8; color:#fff; }
+  .btn-primary:hover { background:#1558b8; }
+  .btn-ghost { background:#f0f2f5; color:#333; }
+  .btn-ghost:hover { background:#e6e8ec; }
+  .btn.active { background:#e8f0fe; color:#1a73e8; font-weight:600; }
+  .btn-sm { padding:0 12px; }
+  .spacer { flex:1; }
+
+  .wrap { max-width:480px; margin:0 auto; padding:16px; }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+
+  .card {
+    background:#fff; border-radius:10px; overflow:hidden; cursor:pointer;
+    border:1px solid #eceef1; transition:box-shadow .15s, transform .15s;
+    display:flex; flex-direction:column;
+  }
+  .card:hover { box-shadow:0 4px 16px rgba(0,0,0,.09); transform:translateY(-2px); }
+  .card img { width:100%; height:150px; object-fit:cover; background:#eef0f3; display:block; }
+  .card-body { padding:12px 14px 14px; }
+  .name { font-size:15px; font-weight:600; line-height:1.35; height:40px; overflow:hidden; }
+  .meta { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .tag { font-size:11px; color:#666; background:#f2f3f5; padding:2px 8px; border-radius:4px; }
+  .cond { color:#0d7a3d; background:#e9f7ee; }
+  /* 已下架标签：卡片右侧 */
+  .off-tag { color:#fff; background:#9aa0a8; }
+  .price-row { display:flex; align-items:center; justify-content:space-between; margin-top:10px; }
+  .price { font-size:19px; font-weight:800; color:#e54545; }
+  .fav-btn { border:none; background:none; font-size:18px; cursor:pointer; color:#c3c6cc; }
+  .fav-btn:focus { outline:none; }
+  .fav-btn:focus-visible { border-radius:50%; box-shadow:0 0 0 2px rgba(26,115,232,.35); }
+  .fav-btn.on { color:#f7b500; }
+  .fav-btn.off { color:#fff; text-shadow:0 0 1px #aab0ba; } /* 取消收藏：白星 */
+
+  .empty { text-align:center; color:#999; padding:60px 0; font-size:14px; }
+
+  /* 翻页条 */
+  .pager { display:flex; align-items:center; justify-content:center; gap:14px; padding:18px 0 6px; }
+  .pager .btn:disabled { opacity:.4; cursor:default; }
+  .pinfo { font-size:13px; color:#666; }
+
+  /* 发布弹窗 */
+  /* 发布/编辑弹窗：必须盖在用户主页(30)/详情(40)之上，否则在主页里打开会被挡住 */
+  .mask {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:60;
+    align-items:center; justify-content:center;
+  }
+  .mask.show { display:flex; }
+  .modal {
+    width:420px; max-width:92vw; background:#fff; border-radius:12px; padding:24px;
+    max-height:88vh; overflow:auto;
+  }
+  .modal h3 { font-size:17px; margin-bottom:16px; }
+  .field { margin-bottom:13px; }
+  .field label { display:block; font-size:12px; color:#666; margin-bottom:5px; }
+  .field input, .field select, .field textarea {
+    width:100%; border:1px solid #d9dade; border-radius:8px; padding:8px 10px;
+    font-size:13px; outline:none; font-family:inherit;
+  }
+  .field textarea { height:60px; resize:none; }
+  /* 搜索框/下拉框/勾选框：聚焦光环跟随各自圆角 */
+  .searchbar input:focus-visible, select:focus-visible { box-shadow:0 0 0 2px rgba(26,115,232,.35); }
+  .searchbar input:focus-visible { border-radius:19px; }
+  select:focus-visible { border-radius:8px; }
+  .hist-sel:focus-visible { box-shadow:0 0 0 2px rgba(26,115,232,.35); border-radius:4px; }
+  .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:18px; }
+
+  /* 「请先登录」提示条：淡入淡出，≥1s */
+  .login-hint {
+    text-align:center; font-size:13px; color:#b45f1e; background:#fdf0e7;
+    border-radius:8px; padding:8px 10px; margin-bottom:14px;
+    opacity:0; transition:opacity .3s ease; pointer-events:none;
+  }
+  .login-hint.show { opacity:1; }
+
+  /* 用户主页（演示） */
+  .profile {
+    display:none; position:fixed; inset:0; background:#f4f5f7; z-index:30;
+    flex-direction:column; max-width:480px; margin:0 auto;
+  }
+  /* 主页内容垂直居中 */
+  #profileMain {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    height:100%;
+  }
+  #profileMgmt { height:100%; overflow:auto; padding:16px; }
+  .profile.show { display:flex; }
+  .avatar {
+    width:72px; height:72px; border-radius:50%; background:#e8f0fe; color:#1a73e8;
+    display:flex; align-items:center; justify-content:center; font-size:30px;
+  }
+  .profile .uname { margin-top:12px; font-size:17px; font-weight:600; }
+  .profile .sub { color:#999; font-size:13px; margin-top:4px; }
+
+  /* 物品详情页 */
+  .detail {
+    display:none; position:fixed; inset:0; background:#f4f5f7; z-index:40;
+    flex-direction:column; max-width:480px; margin:0 auto; overflow:auto;
+  }
+  .detail.show { display:flex; }
+  .detail-top {
+    height:52px; background:#fff; border-bottom:1px solid #e5e6eb;
+    display:flex; align-items:center; padding:0 12px; gap:10px; position:sticky; top:0; z-index:2;
+  }
+  .detail-top .back { border:none; background:none; font-size:20px; cursor:pointer; }
+  .detail-top .dt-title { font-size:16px; font-weight:600; flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .detail-body { padding:16px; }
+  .detail-body img { width:100%; border-radius:10px; display:block; }
+  .d-name { font-size:19px; font-weight:700; margin:14px 0 8px; }
+  .d-price { font-size:26px; font-weight:800; color:#e54545; margin-bottom:12px; }
+  .d-meta { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  .d-desc { background:#fff; border-radius:10px; padding:14px; font-size:14px; line-height:1.7; color:#444; white-space:pre-wrap; }
+  .d-actions { display:flex; gap:10px; padding:16px; }
+  .d-actions .btn { flex:1; height:42px; font-size:15px; border-radius:21px; }
+  /* 详情页图集 + 视频 */
+  .d-gallery { position:relative; }
+  .d-gallery img { width:100%; border-radius:10px; display:block; background:#eef0f3; }
+  .g-arrow {
+    position:absolute; top:50%; transform:translateY(-50%);
+    width:34px; height:34px; border:none; border-radius:50%;
+    background:rgba(0,0,0,.45); color:#fff; font-size:16px; cursor:pointer;
+  }
+  .g-arrow.l { left:10px; } .g-arrow.r { right:10px; }
+  .g-dots { text-align:center; margin-top:8px; }
+  .g-dots span { display:inline-block; width:7px; height:7px; border-radius:50%; background:#d5d8dd; margin:0 3px; }
+  .g-dots span.on { background:#1a73e8; }
+  .d-video { width:100%; border-radius:10px; margin-top:12px; display:block; background:#000; }
+  .v-badge { position:absolute; right:8px; bottom:8px; background:rgba(0,0,0,.55); color:#fff; font-size:11px; padding:2px 8px; border-radius:10px; }
+  .thumb-row { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .thumb-row img { width:64px; height:64px; object-fit:cover; border-radius:6px; border:1px solid #e5e6eb; }
+  .thumb-row video { width:64px; height:64px; object-fit:cover; border-radius:6px; border:1px solid #e5e6eb; }
+  /* 历史多选框 */
+  .hist-sel { width:16px; height:16px; accent-color:#1a73e8; flex-shrink:0; cursor:pointer; }
+  .d-seller { color:#999; font-size:12px; text-align:center; padding:0 16px 16px; }
+
+  /* 取消收藏提示条（撤销窗口） */
+  .toast {
+    position:fixed; left:50%; transform:translateX(-50%); bottom:26px;
+    background:#2b2f36; color:#fff; border-radius:22px; padding:10px 10px 10px 16px;
+    font-size:13px; display:none; align-items:center; gap:12px; z-index:50; max-width:90vw;
+  }
+  .toast.show { display:flex; }
+  .toast .btn-undo {
+    border:none; border-radius:14px; background:#1a73e8; color:#fff;
+    padding:6px 14px; font-size:13px; cursor:pointer; white-space:nowrap; font-family:inherit;
+  }
+  /* ═══════════════ 复古像素风皮肤（覆盖原样式，逻辑不动） ═══════════════ */
+  body {
+    font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+    background-color:#F2EFE3;
+    background-image:radial-gradient(#c9c4b2 1px, transparent 1.5px);
+    background-size:18px 18px;
+    color:#111;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .topbar { background:#F2EFE3; border-bottom:2px solid #111; }
+  .logo { display:inline-flex; align-items:center; font-weight:900; letter-spacing:-.01em; color:#111; }
+  .logo::before {
+    content:""; display:inline-block; width:22px; height:22px; margin-right:6px; flex-shrink:0;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='14' height='10' fill='%23111'/%3E%3Crect x='2' y='2' width='12' height='8' fill='%23D8F24A'/%3E%3Crect x='4' y='4' width='6' height='1' fill='%23111'/%3E%3Crect x='4' y='6' width='4' height='1' fill='%23111'/%3E%3Crect x='7' y='11' width='2' height='2' fill='%23111'/%3E%3Crect x='5' y='13' width='6' height='2' fill='%23111'/%3E%3C/svg%3E") center/contain no-repeat;
+  }
+
+  .btn {
+    border:2px solid #111 !important; border-radius:14px; background:#FFFDF6; color:#111;
+    font-weight:800; box-shadow:2px 2px 0 #111; transition:transform .06s;
+  }
+  .btn:active { transform:translate(2px,2px); box-shadow:none !important; }
+  .btn-primary { background:#D8F24A !important; color:#111 !important; }
+  .btn-ghost { background:#FFFDF6 !important; color:#111 !important; }
+  .btn.active { background:#FFD84D !important; color:#111 !important; }
+  .btn-primary:hover { background:#C8E63A !important; }
+  .btn-ghost:hover { background:#FFF3C4 !important; }
+  .btn:focus, .chip:focus, .fav-btn:focus { outline:none; }
+  .btn:focus-visible { box-shadow:0 0 0 3px rgba(17,17,17,.28) !important; }
+  .btn-primary:focus-visible, .btn-primary:active { box-shadow:0 0 0 3px rgba(17,17,17,.28) !important; }
+
+  .searchbar { padding-top:12px; padding-bottom:12px; border-bottom:2px dotted #b8b3a0; }
+  .search input {
+    height:38px !important; border:2px solid #111 !important; border-radius:999px !important;
+    background:#FFFDF6 !important; padding-left:36px !important; font-size:13px !important; color:#111;
+    box-shadow:2px 2px 0 #111;
+  }
+  .search input:focus { background:#fff !important; }
+  .searchbar select {
+    border:2px solid #111 !important; border-radius:999px !important; height:38px !important;
+    background:#FFFDF6 !important; color:#111 !important; font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:11px !important; font-weight:700; box-shadow:2px 2px 0 #111;
+  }
+  #filterPanel {
+    max-width:448px; margin:12px auto 0; background:#FFFDF6;
+    border:2px solid #111; border-radius:16px; box-shadow:4px 4px 0 #111;
+  }
+  .chip {
+    border:2px solid #111; border-radius:999px; background:#FFFDF6; color:#111;
+    font-family:ui-monospace,Menlo,Consolas,monospace; font-size:10px; font-weight:700;
+    padding:5px 12px; box-shadow:1px 1px 0 #111;
+  }
+  .chip.on { background:#D8F24A; color:#111; box-shadow:2px 2px 0 #111; }
+  .chip:active { background:#FFD84D; box-shadow:none; }
+
+  .card {
+    border:2px solid #111 !important; border-radius:16px !important; background:#FFFDF6;
+    box-shadow:4px 4px 0 #111; transition:transform .08s, box-shadow .08s;
+  }
+  .card:hover { transform:translate(-2px,-2px); box-shadow:6px 6px 0 #111; }
+  .card > div:first-child { border-bottom:2px solid #111; }
+  .card .name { font-weight:800; color:#111; }
+  .card .price { color:#111; font-weight:900; font-size:18px; letter-spacing:-.02em; }
+  .grid { gap:14px; }
+
+  .tag {
+    border:1.5px solid #111 !important; border-radius:6px !important; background:#FFF2A8 !important;
+    color:#111 !important; font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:10px !important; font-weight:700; padding:2px 7px !important; box-shadow:1px 1px 0 #111;
+  }
+  .tag.cond, .cond { background:#CDEF8B !important; color:#111 !important; }
+  .tag.off-tag, .off-tag { background:#111 !important; color:#fff !important; border-color:#111 !important; }
+  .fav-btn { color:#b8b3a0; }
+  .fav-btn.on { color:#F5B301; text-shadow:0 0 0 #111; }
+  .fav-btn.off { color:#fff; text-shadow:0 0 1px #111; }
+
+  .pager .pinfo { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; color:#333; }
+  .empty { color:#777; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; }
+
+  .mask { background:rgba(17,17,17,.42); }
+  .modal {
+    border:2px solid #111; border-radius:18px; background:#FFFDF6;
+    box-shadow:6px 6px 0 #111;
+  }
+  .modal h3 { font-weight:900; letter-spacing:-.01em; }
+  .field label { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:10px; letter-spacing:.06em; color:#444; }
+  .field input, .field select, .field textarea {
+    border:2px solid #111 !important; border-radius:10px !important; background:#fff !important;
+    color:#111; padding:9px 10px !important;
+  }
+  .modal-actions .btn { min-width:76px; }
+  .login-hint {
+    background:#FFF2A8; border:2px solid #111; border-radius:10px; color:#111;
+    font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px;
+  }
+
+  .profile, .detail {
+    background-color:#F2EFE3;
+    background-image:radial-gradient(#c9c4b2 1px, transparent 1.5px);
+    background-size:18px 18px;
+  }
+  .avatar {
+    background:#D8F24A !important; color:#111 !important; border:2px solid #111;
+    box-shadow:3px 3px 0 #111;
+  }
+  .profile .sub { color:#555; }
+  .profileMain h1, .uname { font-weight:900; }
+
+  #myItems > div, #favGrid > div, #histGrid > div {
+    background:#FFFDF6 !important; border:2px solid #111 !important;
+    border-radius:14px !important; box-shadow:3px 3px 0 #111 !important;
+  }
+  .hist-sel { accent-color:#111; width:18px; height:18px; }
+
+  .detail-top { background:#FFFDF6; border-bottom:2px solid #111; }
+  .detail-body img { border:2px solid #111; box-shadow:3px 3px 0 #111; }
+  .d-name { font-weight:900; }
+  .d-price { color:#111; font-weight:900; }
+  .d-desc {
+    background:#FFFDF6; border:2px solid #111; border-radius:12px; box-shadow:3px 3px 0 #111;
+  }
+  .d-actions .btn { border-radius:14px; }
+  .toast { background:#111; border:2px solid #111; box-shadow:3px 3px 0 #D8F24A; border-radius:999px; font-weight:700; }
+  .toast .btn-undo { background:#D8F24A; color:#111; border:2px solid #111; border-radius:999px; font-weight:800; }
+  .g-arrow { border:2px solid #111; box-shadow:2px 2px 0 #111; }
+  .v-badge { border:1.5px solid #111; background:#111; color:#fff; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:10px; }
+  .topbar .btn-sm { height:34px; }
+  .d-seller { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; color:#666; }
+  /* BUG-08：320px 窄屏顶栏防溢出（缩小 padding/gap/字号） */
+  @media (max-width:360px){
+    .topbar { padding:0 8px; gap:6px; }
+    .logo { font-size:14px; }
+    .topbar .btn { padding:0 8px; font-size:12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo" onclick="goHome()" title="返回主页" style="cursor:pointer">刘转小站</div>
+  <button class="btn btn-primary btn-sm" onclick="openPublish()">发布</button>
+  <button class="btn btn-ghost" id="userBtn" onclick="onUserBtn()">👤</button>
+  <button class="btn btn-ghost btn-sm" id="filterBtn" onclick="toggleFilter()">筛选</button>
+</div>
+<div class="searchbar"><div class="search"><input id="searchInput"></div><select id="sortSel" onchange="setSort(this.value)"><option value="">默认排序</option><option value="asc">价格低→高</option><option value="desc">价格高→低</option></select></div>
+<div id="filterPanel" style="display:none">
+  <div style="font-size:13px;font-weight:600;margin-bottom:8px">物品种类</div>
+  <div id="catChips" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
+  <div style="font-size:13px;font-weight:600;margin-bottom:8px">价格区间</div>
+  <select id="priceRange" style="height:34px;border:1px solid #d9dade;border-radius:8px;padding:0 10px;font-size:13px">
+    <option value="">全部价格</option><option value="0-500">500 以下</option><option value="500-2000">500 - 2000</option><option value="2000-5000">2000 - 5000</option><option value="5000-">5000 以上</option>
+  </select>
+  <div style="margin-top:12px;display:flex;gap:10px">
+    <button class="btn btn-primary btn-sm" onclick="applyFilter()">确定</button>
+    <button class="btn btn-ghost btn-sm" onclick="clearFilter()">清除</button>
+  </div>
+</div>
+
+<div class="wrap"><div class="grid" id="grid"></div><div class="pager" id="pager"></div></div>
+
+<!-- 发布/编辑弹窗 -->
+<div class="mask" id="mask">
+  <div class="modal">
+    <h3 id="m_title">发布物品</h3>
+    <div class="field"><label>物品名 *</label><input id="f_name" placeholder="如：华硕RTX 4070"></div>
+    <div class="field"><label>型号</label><input id="f_model" placeholder="如：RTX 4070 12G"></div>
+    <div class="field">
+      <label>成色</label>
+      <select id="f_cond">
+        <option>全新未拆封</option><option>几乎全新</option>
+        <option>轻微使用痕迹</option><option>明显使用痕迹</option>
+      </select>
+    </div>
+    <div class="field"><label>价格（元）*</label><input id="f_price" type="number" min="0" step="0.01" placeholder="如：3200"></div>
+    <div class="field"><label>图片（可选，可多选，拍照或相册）</label>
+      <input type="file" id="f_imgs" accept="image/*" multiple onchange="previewImgs(this)" style="font-size:12px">
+      <div class="thumb-row" id="f_thumbs"></div>
+    </div>
+    <div class="field"><label>视频（可选，≤4MB）</label>
+      <input type="file" id="f_vid" accept="video/*" onchange="previewVid(this)" style="font-size:12px">
+      <video id="f_vprev" controls style="display:none;width:100%;max-height:180px;border-radius:8px;margin-top:8px"></video>
+    </div>
+    <div class="field"><label>描述（可选）</label><textarea id="f_desc"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="backFromPage()">取消</button>
+      <button class="btn btn-primary" onclick="submitPublish()">发布</button>
+    </div>
+  </div>
+</div>
+
+<!-- 用户主页 -->
+<div class="profile" id="profile">
+  <div id="profileMain">
+    <div class="avatar" style="margin:0 auto">👤</div>
+    <div class="uname" id="uname" style="text-align:center">未登录</div>
+    <div id="uidLine" style="display:none;text-align:center;font-size:12px;color:#9aa0a8;margin-top:6px">我的 ID：<span id="uidText" style="font-family:monospace"></span></div>
+    <div class="sub" style="text-align:center" id="profileSub">登录后管理你的物品 · 我的物品 <span id="myCount">0</span> 件 · 收藏 <span id="favCount">0</span> 件</div>
+    <button class="btn btn-ghost" style="margin:10px auto 0;width:220px;display:none" id="nickBtn" onclick="openNick()">✏️ 修改昵称</button>
+    <button class="btn btn-primary" id="loginEntryBtn" style="margin:20px auto 0;width:220px" onclick="openLogin()">登录 / 注册</button>
+    <button class="btn btn-ghost" style="margin:10px auto 0;width:220px;display:none" id="logoutBtn" onclick="logout()">退出登录</button>
+    <button class="btn btn-primary" style="margin:20px auto 0;width:220px;display:none" id="minePublishBtn" onclick="showMgmt()">📦 我的发布</button>
+    <button class="btn btn-ghost" style="margin:10px auto 0;width:220px;display:none" id="favsBtn" onclick="showFavs()">☆ 收藏夹</button>
+    <button class="btn btn-ghost" style="margin:10px auto 0;width:220px" id="histBtn" onclick="showHist()">🕘 浏览历史</button>
+    <button class="btn btn-ghost" style="margin:10px auto 0;width:220px" onclick="hideProfile()">← 返回列表</button>
+  </div>
+  <!-- 我的发布：管理自己的物品 -->
+  <div id="profileMgmt" style="display:none;width:100%">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px;margin-bottom:12px">
+      <div style="font-size:16px;font-weight:700">我的发布</div>
+      <button class="btn btn-ghost btn-sm" onclick="backFromPage()">← 返回</button>
+    </div>
+    <div id="myItems"></div>
+  </div>
+  <!-- 收藏夹：用户主页内的视图 -->
+  <div id="profileFavs" style="display:none;width:100%;height:100%;overflow:auto;padding:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px;margin-bottom:12px">
+      <div style="font-size:16px;font-weight:700">☆ 收藏夹</div>
+      <button class="btn btn-ghost btn-sm" onclick="backFromPage()">← 返回</button>
+    </div>
+    <div id="favGrid"></div>
+  </div>
+  <!-- 浏览历史：用户主页内的视图 -->
+  <div id="profileHist" style="display:none;width:100%;height:100%;overflow:auto;padding:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px;margin-bottom:12px">
+      <div style="font-size:16px;font-weight:700">🕘 浏览历史</div>
+      <div style="display:flex;gap:8px">
+        <button id="selAllBtn" class="btn btn-ghost btn-sm" onclick="toggleSelAll()">全选</button>
+        <button id="delSelBtn" class="btn btn-sm" style="display:none;background:#fdecec;color:#c0392b" onclick="deleteSelected()">删除所选</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearHist()">清空</button>
+        <button class="btn btn-ghost btn-sm" onclick="backFromPage()">← 返回</button>
+      </div>
+    </div>
+    <div id="histGrid"></div>
+  </div>
+</div>
+
+<!-- 物品详情页 -->
+<div class="detail" id="detail">
+  <div class="detail-top">
+    <button class="back" onclick="closeDetail()">←</button>
+    <div class="dt-title">物品详情</div>
+    <button class="fav-btn" id="d_fav" onclick="toggleDetailFav()">★</button>
+  </div>
+  <div class="detail-body" id="detailBody"></div>
+  <div class="d-actions">
+    <button class="btn btn-ghost" onclick="if(session){alert('demo 阶段：联系功能未开放')}else{openLogin(true)}">联系卖家</button>
+    <button class="btn btn-primary" onclick="if(session){alert('demo 阶段：交易功能未开放')}else{openLogin(true)}">立即购买</button>
+  </div>
+  <div class="d-seller">卖家信息 · 信用 · 历史成交（登录后开放）</div>
+</div>
+
+<!-- 取消收藏提示条 -->
+<div class="toast" id="toast"></div>
+
+<!-- 登录/注册弹窗 -->
+<div class="mask" id="loginMask">
+  <div class="modal" style="width:360px">
+    <h3 id="loginTitle">登录</h3>
+    <div class="login-hint" id="loginHint">请先登录</div>
+    <div class="field"><label>手机号</label><input id="lg_phone" inputmode="numeric" maxlength="11" placeholder="11 位手机号"></div>
+    <div class="field" id="nickField" style="display:none"><label>昵称（自选，随时可改；ID 随账号生成不可改）</label><input id="lg_nick" maxlength="12" placeholder="如：矿海老玩家"></div>
+    <div class="field" id="pwdField"><label>密码</label><input id="lg_pwd" type="password" placeholder="6 位以上"></div>
+    <div class="field" id="pwdConfirmField" style="display:none"><label>确认密码</label><input id="lg_pwd2" type="password" placeholder="再输一次"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="backFromPage()">取消</button>
+      <button class="btn btn-primary" id="lgSubmit" style="width:100%" onclick="loginSubmit()">登录</button>
+    </div>
+    <div style="text-align:center;margin-top:12px;font-size:13px;color:#666">
+      <span id="lgSwitch" onclick="switchMode()">没有账号？去注册</span>
+    </div>
+    <div style="text-align:center;margin-top:14px">
+      <button class="btn btn-ghost" style="width:100%" onclick="loginWeChat()">💬 微信一键登录（上线接入）</button>
+    </div>
+    <div style="text-align:center;margin-top:8px;font-size:11px;color:#9aa0a8">demo 阶段：账号密码<b>明文</b>存于本机浏览器 localStorage（BUG-07），请勿使用真实密码；上线后改由服务端鉴权</div>
+  </div>
+</div>
+
+<!-- 修改昵称弹窗（30 天一次） -->
+<div class="mask" id="nickMask">
+  <div class="modal" style="width:360px">
+    <h3>修改昵称</h3>
+    <div class="field"><label>新昵称（1-12 字）</label><input id="nk_nick" maxlength="12" placeholder="输入新昵称"></div>
+    <div id="nk_info" style="font-size:12px;color:#999;margin-bottom:10px"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="backFromNick()">取消</button>
+      <button class="btn btn-primary" onclick="submitNick()">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY='pc_market_items', FKEY='pc_market_favs', DKEY='pc_market_deleted', HKEY='pc_market_hist', AKEY='pc_market_accounts', SKEY='pc_market_session';
+/* 账号体系（demo：本地假账号）——session 必须先于数据仓库声明 */
+let accounts=JSON.parse(localStorage.getItem(AKEY)||'[]'); /* [{phone,pwd}] */
+let session=localStorage.getItem(SKEY)||''; /* 当前登录手机号 */
+const CATS=['主板','内存条','硬盘','显卡','电源','机箱','笔电','散热器','显示器','键盘','鼠标'];
+/* BUG-01：所有用户输入插入 innerHTML 前统一转义，防存储型 XSS */
+function escapeHTML(s){
+  return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+}
+/* 自动分类词典：强词（完整品类词）优先于泛词（如「笔记本/天选」优先于「RTX/4060」），
+   两遍匹配：先扫强词，无命中再扫泛词（BUG-06） */
+const CAT_KW=[
+  ['显卡',['显卡','A卡','N卡','游戏显卡'],['RTX','GTX','4060','4070','4080','4090','5060','5070','5070Ti','3080','3070','3060','2060','2070','2080','2080Ti','2080S','3060Ti','3070Ti','3080Ti','3080S','3090','4090D','rx6600','rx6700','rx6800','rx7800']],
+  ['电源',['电源','额定功率','全模组','金牌电源','ATX3'],['瓦','850W','750W','650W','1000W']],
+  ['键盘',['键盘','客制化','gasket'],['轴','87键','104键','98键','红轴','茶轴','青轴','银轴','MX']],
+  ['鼠标',['鼠标','无线鼠','游戏鼠'],['Mouse','vt','viper','gpw','毒蝰']],
+  ['硬盘',['硬盘','固态','NVMe','M.2','机械盘','存储盘'],['SSD','1T','2T','512G盘']],
+  ['内存条',['内存条','马甲条'],['内存','DDR4','DDR5','16G内存','32G内存']],
+  ['主板',['主板','ITX板'],['B660','B760','Z690','Z790','X670','B650','H610','H770']],
+  ['机箱',['机箱','海景房','侧透'],['塔','matx','itx箱','联力','追风者']],
+  ['笔电',['笔记本','笔电','游戏本','MacBook','MacBook Air','ThinkPad','thinkpad','拯救者','天选'],[]],
+  ['散热器',['散热器','水冷','冷排','四铜管'],['风扇','塔式','argb']],
+  ['显示器',['显示器','电竞屏','高刷屏'],['27寸','32寸','2K','4K','面板','hdr']],
+];
+function autoCat(name,model){
+  const t=(name+' '+(model||'')).toUpperCase();
+  const hit=k=>t.includes(k.toUpperCase());
+  for(const pass of [0,1]){ /* pass 0=强词，pass 1=泛词 */
+    for(const [cat,strong,weak] of CAT_KW){
+      const list=pass===0?strong:weak;
+      if(list && list.some(hit)) return cat;
+    }
+  }
+  return '未分类';
+}
+/* ═══ 账号体系（demo：本地假账号；上线接微信/短信）═══ */
+/* 按账号隔离的数据仓库：未登录走游客桶，登录后切到本人桶 */
+function storeKey(base){ return session ? base+'_'+session : base+'_guest'; }
+function loadStore(base){
+  try{ return JSON.parse(localStorage.getItem(storeKey(base))||'null'); }catch(e){ return null; }
+}
+function saveStore(base,val){
+  try{ localStorage.setItem(storeKey(base),JSON.stringify(val)); }
+  catch(e){ /* 存储满：内存数据仍有效，仅提示一次 */
+    if(!quotaWarned){ quotaWarned=true; alert('本地存储空间已满：本次修改刷新后会丢失。上线后图片视频应存服务器。'); } }
+}
+let quotaWarned=false;
+let items=loadStore(KEY)||seed();
+let favs=new Set(loadStore(FKEY)||[]);
+let deletedItems=loadStore(DKEY)||[]; /* 删除物品的墓碑：用户端仍显示"已下架" */
+let hist=loadStore(HKEY)||[]; /* 浏览历史，≤100条 */
+/* 换账号时重载全部数据仓库 */
+function reloadStores(){
+  items=loadStore(KEY)||[]; favs=new Set(loadStore(FKEY)||[]);
+  deletedItems=loadStore(DKEY)||[]; hist=loadStore(HKEY)||[];
+  ensureIds();
+}
+function save(){ saveStore(KEY,items); saveStore(FKEY,[...favs,...pendingFavs]); }
+/* 按 id 找物品（含墓碑）：收藏页/历史里被下架删除的物品仍能渲染 */
+function findItem(id){ return items.find(x=>x.id===id)||deletedItems.find(x=>x.id===id); }
+/* 物品唯一 id（编辑/收藏/详情都靠它定位） */
+function newId(){ return 'it'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36); }
+/* 给缺 id 的物品（种子数据、老数据）补 id */
+function ensureIds(){ items.forEach(x=>{ if(!x.id) x.id=newId(); }); save(); }
+/* pendingFavs：取消收藏但撤销窗口未到期的 id（未持久化，刷新前可撤销） */
+let pendingFavs=new Set(), pendingId=null, pendingLabel=null;
+let favOnly=false, kw='';
+let catSel=new Set(), priceSel='', sortMode='';
+
+/* 分类筛选面板 */
+function renderChips(){
+  const cats=CATS.slice();
+  if(items.some(x=>x.cat==='未分类')) cats.push('未分类'); /* 有认不出的物品才显示该桶 */
+  document.getElementById('catChips').innerHTML=cats.map(c=>
+    `<button class="chip ${catSel.has(c)?'on':''}" onclick="toggleCat('${c}')">${c}</button>`).join('');
+}
+function toggleFilter(){
+  const p=document.getElementById('filterPanel');
+  p.style.display = p.style.display==='none' ? '' : 'none';
+  if(p.style.display===''){ renderChips();
+    document.getElementById('priceRange').value=priceSel; /* BUG-09：重开面板回显当前价格区间 */
+  }
+}
+function toggleCat(c){
+  catSel.has(c)?catSel.delete(c):catSel.add(c);
+  renderChips();
+}
+function applyFilter(){
+  priceSel=document.getElementById('priceRange').value;
+  document.getElementById('filterPanel').style.display='none';
+  updateFilterBtn(); page=1; render();
+}
+function clearFilter(){
+  catSel.clear(); priceSel='';
+  document.getElementById('priceRange').value='';
+  document.getElementById('filterPanel').style.display='none';
+  updateFilterBtn(); page=1; render();
+}
+function updateFilterBtn(){
+  const n=catSel.size+(priceSel?1:0);
+  document.getElementById('filterBtn').textContent = n? `筛选·${n}` : '筛选';
+}
+function setSort(v){ sortMode=v; page=1; render(); }
+let currentList=[];
+/* 物品唯一 id + 归属标记（demo：无登录，本浏览器发布的即"我的"） */
+function newId(){ return 'it'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36); }
+items.forEach(it=>{ if(!it.id) it.id=newId(); });
+
+function seed(){
+  const ph=(t,c)=>'data:image/svg+xml,'+encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><rect width="480" height="300" fill="#e9edf2"/><text x="240" y="155" font-size="26" fill="#9aa4b2" text-anchor="middle" font-family="sans-serif">${t}</text><text x="240" y="190" font-size="16" fill="#b6bec9" text-anchor="middle" font-family="sans-serif">${c}</text></svg>`);
+  /* 固定 id：游客桶与账号桶的种子物品 id 一致，游客收藏/历史登录后可迁移 */
+  const S=(o,n)=>Object.assign({id:'seed-'+n},o);
+  return [
+    S({name:'华硕天选4 笔记本',model:'R7-7735H/RTX4060',cond:'几乎全新',cat:'笔电',price:5299,imgs:[ph('笔记本','占位图')],desc:'毕业出，无暗病，电池98%'},1),
+    S({name:'技嘉RTX 3070Ti',model:'GV-N307TGAMINGOC',cond:'明显使用痕迹',cat:'显卡',price:2980,imgs:[ph('显卡','占位图')],desc:'矿潮前购入，非矿卡'},2),
+    S({name:'苹果MacBook Pro',model:'M1 16G/512G',cond:'轻微使用痕迹',cat:'笔电',price:6300,imgs:[ph('MacBook','占位图')],desc:'循环次数少，外观完好'},3),
+    S({name:'自组办公主机',model:'i5-12400/16G/500G',cond:'几乎全新',cat:'主板',price:1650,imgs:[ph('主机','占位图')],desc:'办公升级换下，配置见描述'},4),
+    S({name:'LG 27寸 2K显示器',model:'27QP850',cond:'轻微使用痕迹',cat:'显示器',price:1150,imgs:[ph('显示器','占位图')],desc:'无亮点无坏点'},5),
+    S({name:'樱桃MX3.0S键盘',model:'红轴 87键',cond:'几乎全新',cat:'键盘',price:420,imgs:[ph('键盘','占位图')],desc:'吃灰出，手感极佳'},6),
+    S({name:'华硕Z690主板',model:'PRIME Z690-P',cond:'明显使用痕迹',cat:'主板',price:880,imgs:[ph('主板','占位图')],desc:'装机 compatible 12/13代'},7),
+    S({name:'RTX 4070S 显卡',model:'微星VENTUS 3X',cond:'几乎全新',cat:'显卡',price:4380,imgs:[ph('显卡','占位图')],desc:'国行在保，包装齐全'},8),
+    S({name:'金士顿内存条',model:'DDR4 3200 16G×2',cond:'几乎全新',cat:'内存条',price:520,imgs:[ph('内存条','占位图')],desc:'马甲条，灯效，无暗病'},9),
+    S({name:'三星980 Pro固态',model:'1TB NVMe',cond:'轻微使用痕迹',cat:'硬盘',price:480,imgs:[ph('硬盘','占位图')],desc:'通电次数少，CrystalDisk 98分'},10),
+    S({name:'海韵金牌电源',model:'850W FOCUS GX',cond:'几乎全新',cat:'电源',price:560,imgs:[ph('电源','占位图')],desc:'ATX3.0，原装线材齐全'},11),
+    S({name:'联力包豪斯机箱',model:'O11 Dynamic EVO',cond:'轻微使用痕迹',cat:'机箱',price:680,imgs:[ph('机箱','占位图')],desc:'双舱结构，配件齐全'},12),
+    S({name:'利民PA120散热器',model:'双塔六热管',cond:'几乎全新',cat:'散热器',price:150,imgs:[ph('散热器','占位图')],desc:'ARGB风扇，扣具齐全'},13),
+    S({name:'罗技G502无线鼠标',model:'GPW2 无线版',cond:'几乎全新',cat:'鼠标',price:320,imgs:[ph('鼠标','占位图')],desc:'双击键已修复，微动正常'},14),
+  ];
+}
+
+function fmtPrice(p){
+  if(p>=10000){ const w=Math.round(p/10000*1000)/1000; return '¥'+w.toFixed(3)+'万'; }
+  return '¥'+Number(p).toLocaleString('zh-CN',{maximumFractionDigits:2});
+}
+
+/* 卡片 HTML（浏览列表与收藏夹共用） */
+function cardHTML(it,i){
+  return `<div class="card" onclick="openDetailById('${it.id}')">
+    <div style="position:relative">
+      <img src="${it.imgs?it.imgs[0]:it.img}" alt="${escapeHTML(it.name)}">
+      ${it.vids&&it.vids.length?'<span class="v-badge">▶ 视频</span>':''}
+    </div>
+    <div class="card-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div class="name" style="flex:1">${escapeHTML(it.name)}</div>
+        ${it.off?'<span class="tag off-tag">已下架</span>':''}
+      </div>
+      <div class="meta">
+        <span class="tag">${escapeHTML(it.model||'型号未填')}</span>
+        <span class="tag cond">${escapeHTML(it.cond)}</span>
+      </div>
+      <div class="price-row">
+        <div class="price">${fmtPrice(it.price)}</div>
+        <button class="fav-btn ${favs.has(it.id)?'on':(pendingFavs.has(it.id)?'off':'')}" onclick="event.stopPropagation();toggleFav('${it.id}',this)">★</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+let page=1; const PAGE=20; /* 每页20件，翻页 */
+function render(){
+  const g=document.getElementById('grid');
+  const list=items.filter(it=>{
+    if(it.off) return false; /* 已下架：其他用户搜索/浏览均不可见 */
+    if(catSel.size && !catSel.has(it.cat||'')) return false; /* 种类筛选 */
+    if(priceSel){ const [lo,hi]=priceSel.split('-');
+      if(it.price<+lo || (hi && it.price>=+hi)) return false; /* 价格区间 */
+    }
+    if(kw && !(it.name+it.model+it.desc).toLowerCase().includes(kw.toLowerCase())) return false;
+    return true;
+  });
+  if(sortMode==='asc') list.sort((a,b)=>a.price-b.price);
+  else if(sortMode==='desc') list.sort((a,b)=>b.price-a.price);
+  const totalPages=Math.max(1,Math.ceil(list.length/PAGE));
+  if(page>totalPages) page=totalPages;
+  currentList=list;
+  g.innerHTML = list.slice((page-1)*PAGE,page*PAGE).map((it,i)=>cardHTML(it,(page-1)*PAGE+i)).join('')
+    || '<div class="empty">没有匹配的物品，试试发布一件？</div>';
+  document.getElementById('pager').innerHTML=
+    `<button class="btn btn-ghost" ${page<=1?'disabled':''} onclick="goPage(${page-1})">上一页</button>
+     <span class="pinfo">第 ${page} / ${totalPages} 页 · 共 ${list.length} 件</span>
+     <button class="btn btn-ghost" ${page>=totalPages?'disabled':''} onclick="goPage(${page+1})">下一页</button>`;
+  document.getElementById('myCount').textContent=items.filter(x=>x.mine).length;
+  const fc=document.getElementById('favCount'); if(fc) fc.textContent=favs.size;
+}
+function goPage(p){ page=p; render(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+/* 物品详情页：detailItem 独立保存当前详情商品（BUG-04：render() 会覆盖
+   currentList，星标/翻图不再依赖 currentList[detailIdx]） */
+let detailItem=null, dGIdx=0;
+function openDetail(i){
+  const it=currentList[i]; if(!it) return;
+  detailItem=it; dGIdx=0;
+  const imgs=it.imgs||(it.img?[it.img]:[]);
+  const vids=it.vids||[];
+  document.getElementById('detailBody').innerHTML=`
+    <div class="d-gallery">
+      <img src="${imgs[0]||''}" alt="${escapeHTML(it.name)}" id="d_gimg">
+      ${imgs.length>1?`<button class="g-arrow l" onclick="gPrev()">‹</button><button class="g-arrow r" onclick="gNext()">›</button>`:''}
+      ${imgs.length>1?`<div class="g-dots" id="g_dots">${imgs.map((_,k)=>`<span class="${k===0?'on':''}"></span>`).join('')}</div>`:''}
+    </div>
+    ${vids.length?`<video class="d-video" src="${vids[0]}" controls playsinline></video>`:''}
+    <div class="d-name">${escapeHTML(it.name)}</div>
+    <div class="d-price">${fmtPrice(it.price)}</div>
+    <div class="d-meta">
+      <span class="tag">${escapeHTML(it.model||'型号未填')}</span>
+      <span class="tag cond">${escapeHTML(it.cond)}</span>
+    </div>
+    <div class="d-desc">${escapeHTML(it.desc||'暂无描述')}</div>`;
+  syncDetailFav();
+  document.getElementById('detail').scrollTop=0;
+  pushPage('detail');
+  document.getElementById('detail').classList.add('show');
+}
+function gPrev(){ if(dGIdx>0){ dGIdx--; gShow(); } }
+/* 从卡片/收藏/历史进详情：按 id 直接查找（详情内收藏/翻页照常工作） */
+function openDetailById(id){
+  const it=findItem(id); if(!it) return;
+  recordHist(id);
+  currentList=[it];
+  openDetail(0);
+}
+/* 浏览历史：登录用户持久化 ≤100条；游客内存一次性（刷新/重进即消失） */
+let guestHist=[];
+function recordHist(id){
+  if(session){ /* 登录：持久化 */
+    hist=hist.filter(x=>x!==id);
+    hist.unshift(id);
+    if(hist.length>100) hist.length=100;
+    saveStore(HKEY,hist);
+  }else{ /* 游客：仅内存，刷新/重进即消失 */
+    guestHist=guestHist.filter(x=>x!==id);
+    guestHist.unshift(id);
+    if(guestHist.length>100) guestHist.length=100;
+  }
+}
+function showHist(){
+  pushPage('hist');
+  hideViews('profileHist');
+  renderHist();
+}
+function renderHist(){
+  const box=document.getElementById('histGrid');
+  const list=currentHist().map(id=>findItem(id)).filter(Boolean);
+  box.innerHTML=list.length
+    ? list.map(it=>favRowHTML(it,false,true,true)).join('') /* 历史卡片：无星标，有删除+多选框 */
+    : '<div style="color:#999;font-size:13px;padding:20px 0">还没有浏览记录</div>';
+  document.getElementById('delSelBtn').style.display = selHist.size ? '' : 'none';
+  document.getElementById('selAllBtn').textContent = (list.length && selHist.size===list.length) ? '取消全选' : '全选';
+}
+/* BUG-03：游客历史读写统一走 currentHist/setCurrentHist，游客态只动内存不落盘 */
+function currentHist(){ return session ? hist : guestHist; }
+function setCurrentHist(v){ if(session){ hist=v; saveStore(HKEY,hist); } else guestHist=v; }
+/* 删除浏览记录：二次确认 + 多选 */
+let selHist=new Set();
+function toggleSel(id){
+  selHist.has(id)?selHist.delete(id):selHist.add(id);
+  renderHist();
+}
+function toggleSelAll(){
+  const list=currentHist().map(id=>findItem(id)).filter(Boolean);
+  if(list.length && selHist.size===list.length) selHist.clear();
+  else list.forEach(it=>selHist.add(it.id));
+  renderHist();
+}
+function deleteSelected(){
+  if(!selHist.size) return;
+  if(!confirm(`删除选中的 ${selHist.size} 条浏览记录？`)) return;
+  setCurrentHist(currentHist().filter(x=>!selHist.has(x)));
+  selHist.clear(); renderHist();
+}
+function deleteHist(id){
+  if(!confirm('删除这条浏览记录？')) return;
+  setCurrentHist(currentHist().filter(x=>x!==id)); selHist.delete(id);
+  renderHist();
+}
+function clearHist(){
+  if(!currentHist().length) return;
+  if(!confirm('清空全部浏览记录？')) return;
+  setCurrentHist([]); selHist.clear(); renderHist();
+}
+function gNext(){
+  const it=detailItem; if(!it) return;
+  const imgs=it.imgs||(it.img?[it.img]:[]);
+  if(dGIdx<imgs.length-1){ dGIdx++; gShow(); }
+}
+function gShow(){
+  const it=detailItem; if(!it) return;
+  const imgs=it.imgs||(it.img?[it.img]:[]);
+  document.getElementById('d_gimg').src=imgs[dGIdx];
+  document.getElementById('g_dots').innerHTML=imgs.map((_,k)=>`<span class="${k===dGIdx?'on':''}"></span>`).join('');
+}
+function closeDetail(){ backFromPage(); detailItem=null; }
+function toggleDetailFav(){
+  if(!session){ openLogin(true); return; } /* 详情页收藏同样登录专属 */
+  if(!detailItem) return;
+  toggleFav(detailItem.id);
+  syncDetailFav();
+}
+function syncDetailFav(){
+  const it=detailItem; if(!it) return;
+  const b=document.getElementById('d_fav');
+  const on=favs.has(it.id);
+  b.classList.toggle('on',on);   /* 收藏：黄色 */
+  b.classList.toggle('off',!on); /* 取消收藏：白色 */
+}
+
+function toggleFav(id){
+  if(!session){ openLogin(true); return; } /* 收藏功能登录专属：未登录先跳登录页 */
+  if(favs.has(id)){
+    /* 取消收藏：不立即删除——进入6秒撤销窗口，页面刷新前可恢复 */
+    favs.delete(id); pendingFavs.add(id);
+    const it=findItem(id); /* 按 id 找物品（含墓碑），提示条显示商品名而非乱码 ID */
+    showUndoToast(id, it?it.name:id);
+  }else{
+    /* 恢复收藏（撤销按钮或重新点星） */
+    favs.add(id); pendingFavs.delete(id);
+    pendingId=null; hideToast(); save();
+  }
+  render(); renderFavs();
+}
+/* 撤销提示条：3.5s 后只隐藏提示条本身（pending 状态保留，刷新前物品不消失，
+   之后仍可点卡片上的星重新收藏） */
+let toastTimer=null;
+function showUndoToast(id,label){
+  pendingId=id; pendingLabel=label;
+  const t=document.getElementById('toast');
+  t.innerHTML=`已取消收藏「${escapeHTML(label)}」 <button class="btn-undo" onclick="undoFav()">撤销</button>`;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{ t.classList.remove('show'); },3500);
+}
+function hideToast(){ clearTimeout(toastTimer); document.getElementById('toast').classList.remove('show'); }
+function undoFav(){
+  if(!pendingId) return;
+  favs.add(pendingId); pendingFavs.delete(pendingId);
+  pendingId=null; pendingLabel=null; hideToast(); save(); render(); renderFavs();
+  syncDetailFav(); /* 详情页星标即时恢复黄色 */
+}
+/* 撤销窗口到期：真正落盘删除 */
+function commitPending(){
+  pendingFavs.clear(); pendingId=null; pendingLabel=null;
+  save(); hideToast(); render(); renderFavs();
+}
+/* ═══ 登录/注册/登出（demo：本地假账号）═══ */
+let loginMode='login'; /* login | register */
+function switchMode(){
+  loginMode = loginMode==='login' ? 'register' : 'login';
+  document.getElementById('loginTitle').textContent = loginMode==='login' ? '登录' : '注册';
+  document.getElementById('lgSubmit').textContent = loginMode==='login' ? '登录' : '注册';
+  document.getElementById('pwdConfirmField').style.display = loginMode==='register' ? '' : 'none';
+  document.getElementById('nickField').style.display = loginMode==='register' ? '' : 'none';
+  document.getElementById('lgSwitch').textContent = loginMode==='login' ? '没有账号？去注册' : '已有账号？去登录';
+  document.getElementById('lg_phone').value='';
+  document.getElementById('lg_nick').value='';
+  document.getElementById('lg_pwd').value='';
+  document.getElementById('lg_pwd2').value='';
+}
+let loginHintTimer=null;
+function openLogin(gated){
+  pushPage('login');
+  document.getElementById('loginMask').classList.add('show');
+  loginMode='login'; /* 每次打开默认登录态（switchMode 才是切换） */
+  document.getElementById('loginTitle').textContent='登录';
+  document.getElementById('lgSubmit').textContent='登录';
+  document.getElementById('pwdConfirmField').style.display='none';
+  document.getElementById('nickField').style.display='none'; /* 登录态不显示昵称（仅注册出现） */
+  document.getElementById('lgSwitch').textContent='没有账号？去注册';
+  document.getElementById('lg_phone').value='';
+  document.getElementById('lg_pwd').value='';
+  document.getElementById('lg_pwd2').value='';
+  document.getElementById('lg_nick').value='';
+  /* 「请先登录」提示：仅被拦截动作跳过来时显示；主动去登录不显示 */
+  if(gated){
+    const h=document.getElementById('loginHint');
+    h.classList.add('show');
+    clearTimeout(loginHintTimer);
+    loginHintTimer=setTimeout(()=>h.classList.remove('show'),1200);
+  }else{
+    clearTimeout(loginHintTimer);
+    document.getElementById('loginHint').classList.remove('show');
+  }
+}
+function closeLogin(){ document.getElementById('loginMask').classList.remove('show'); }
+function validPhone(p){ return /^1[3-9]\d{9}$/.test(p); }
+/* 用户 ID：注册时生成一次，固定 13 位（U+12位随机），随账号终身不可改 */
+function genUid(){
+  const chars='abcdefghjkmnpqrstuvwxyz23456789';
+  let s=''; for(let i=0;i<12;i++) s+=chars[Math.floor(Math.random()*chars.length)];
+  return 'U'+s;
+}
+function loginSubmit(){
+  const phone=document.getElementById('lg_phone').value.trim();
+  const pwd=document.getElementById('lg_pwd').value;
+  if(!validPhone(phone)){ alert('请输入正确的 11 位手机号'); return; }
+  if(pwd.length<6){ alert('密码至少 6 位'); return; }
+  if(loginMode==='register'){
+    if(document.getElementById('lg_pwd2').value!==pwd){ alert('两次密码不一致'); return; }
+    if(accounts.some(a=>a.phone===phone)){ alert('该手机号已注册，直接登录'); return; }
+    const nick=document.getElementById('lg_nick').value.trim()||('用户'+phone.slice(-4));
+    accounts.push({phone,pwd,nick,uid:genUid()}); saveAccounts();
+    session=phone; localStorage.setItem(SKEY,session);
+    /* 注册即登录：初始化空数据桶 */
+    reloadStores(); seedIfEmpty(); migrateGuestData();
+  }else{
+    const acc=accounts.find(a=>a.phone===phone&&a.pwd===pwd);
+    if(!acc){ alert('手机号或密码错误'); return; }
+    if(!acc.uid){ acc.uid=genUid(); saveAccounts(); } /* 老账号补 ID：只生成一次 */
+    session=phone; localStorage.setItem(SKEY,session);
+    reloadStores(); seedIfEmpty(); migrateGuestData();
+  }
+  closeLogin(); afterLogin();
+}
+/* 微信一键登录：占位（demo 不可点通，上线接微信开放平台） */
+function loginWeChat(){ alert('微信一键登录：demo 阶段不可用，上线后接入微信开放平台获取手机号。'); }
+/* 修改昵称：30 天一次；上次修改时间存账号 nickAt */
+function openNick(){
+  const acc=getAccount(); if(!acc) return;
+  pushPage('nick');
+  document.getElementById('nickMask').classList.add('show');
+  document.getElementById('nk_nick').value=acc.nick;
+  document.getElementById('nk_nick').disabled=false; /* 暂不限制：随时可改（以后再设冷却） */
+  document.getElementById('nk_info').textContent='随时可修改';
+}
+function backFromNick(){ popPage(); } /* 关闭昵称弹窗：弹栈配对（与 openNick 的压栈对应） */
+function submitNick(){
+  const acc=getAccount(); if(!acc) return;
+  const nick=document.getElementById('nk_nick').value.trim();
+  if(!nick){ alert('昵称不能为空'); return; }
+  if(nick.length>12){ alert('昵称最多 12 字'); return; }
+  acc.nick=nick; acc.nickAt=Date.now(); saveAccounts();
+  backFromNick();
+  document.getElementById('uname').textContent=nick;
+  document.getElementById('userBtn').textContent='👤 '+nick;
+}
+/* 游客数据迁移：登录时把游客桶的收藏/历史并入账号桶（物品不迁移，
+   收藏/历史里在新桶找不到的物品 id 自动丢弃） */
+function migrateGuestData(){
+  /* 游客历史按设计是一次性的（v27 起不落盘），不迁移；
+     只迁移游客收藏（游客收藏一直落盘） */
+  let gF=null;
+  try{ gF=JSON.parse(localStorage.getItem(FKEY+'_guest')||'null'); }catch(e){}
+  /* 清掉旧游客桶：收藏已迁移，历史按设计不迁移（无论有无收藏都清） */
+  try{ localStorage.removeItem(FKEY+'_guest'); localStorage.removeItem(HKEY+'_guest'); }catch(e){}
+  if(!gF) return;
+  const keepF=(gF||[]).filter(id=>items.some(x=>x.id===id));
+  if(keepF.length){ keepF.forEach(id=>favs.add(id)); save(); }
+}
+function saveAccounts(){ try{ localStorage.setItem(AKEY,JSON.stringify(accounts)); }catch(e){} }
+/* 登录后：首次进入补种子示例（仅本人桶为空时），刷新界面 */
+function seedIfEmpty(){ if(!items.length){ const s=seed(); items=s; save(); } }
+function getAccount(){ return accounts.find(a=>a.phone===session); }
+function afterLogin(){
+  resetStack();
+  guestHist=[]; /* 登录瞬间清空游客一次性历史：游客记录彻底消失，不留内存 */
+  document.getElementById('profile').classList.remove('show');
+  render(); renderMyItems();
+  const acc=getAccount();
+  document.getElementById('userBtn').textContent='👤 '+(acc?acc.nick:session.slice(-4));
+  document.getElementById('userBtn').classList.add('logged');
+  document.getElementById('uname').textContent=acc?acc.nick:'账号 '+session.slice(-4);
+  document.getElementById('uidLine').style.display='';
+  document.getElementById('uidText').textContent=acc?acc.uid:'';
+  document.getElementById('loginEntryBtn').style.display='none';
+  document.getElementById('minePublishBtn').style.display='';
+  document.getElementById('logoutBtn').style.display='';
+  syncLoginUI(); /* BUG-02：登录后统一同步全部登录态按钮（含收藏夹/修改昵称） */
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function logout(){
+  if(!confirm('退出当前账号？')) return;
+  session=''; localStorage.removeItem(SKEY);
+  reloadStores();
+  document.getElementById('userBtn').textContent='👤';
+  document.getElementById('userBtn').classList.remove('logged');
+  document.getElementById('uname').textContent='未登录';
+  document.getElementById('uidLine').style.display='none';
+  document.getElementById('loginEntryBtn').style.display='';
+  document.getElementById('minePublishBtn').style.display='none';
+  document.getElementById('logoutBtn').style.display='none';
+  /* 关主页 + 清导航栈 + 回列表（否则主页全屏遮罩挡住顶栏登录入口） */
+  document.getElementById('profile').classList.remove('show');
+  resetStack();
+  syncLoginUI(); /* BUG-05：退出后统一隐藏全部登录专属入口 */
+  render(); renderMyItems();
+}
+/* 顶栏用户按钮：进用户主页（未登录时主页内有「登录/注册」入口） */
+function onUserBtn(){ showProfile(); }
+function showFavs(){
+  if(!session){ openLogin(true); return; } /* 未登录：先去登录/注册 */
+  pushPage('favs');
+  hideViews('profileFavs');
+  /* 重新进入收藏夹=刷新：确认 pending 的取消收藏，物品移除、提示条收起 */
+  commitPending();
+  renderFavs();
+  document.getElementById('profileFavs').scrollTop=0; /* 回到顶部 */
+}
+function renderFavs(){
+  /* 取消收藏后物品保留在收藏夹（星变白），刷新页面才真正移除；
+     物品被主人下架/删除后：卡片自然保留，注明已下架。
+     按物品原始顺序渲染：点星标卡片位置不跳动 */
+  const list=[...items,...deletedItems].filter(it=>favs.has(it.id)||pendingFavs.has(it.id));
+  currentList=list;
+  document.getElementById('favGrid').innerHTML=list.length
+    ? list.map(it=>favRowHTML(it)).join('') /* 收藏夹卡片：星标保留，无删除/多选 */
+    : '<div style="color:#999;font-size:13px;padding:20px 0">还没有收藏，去列表页点星星收藏吧</div>';
+}
+/* 收藏夹横条卡片：缩略图+信息横排，右侧星标；下架/删除物品注明已下架 */
+function favRowHTML(it,withFav=true,withDel=false,withSel=false){
+  const on=favs.has(it.id);
+  const off=!!it.off || !items.find(x=>x.id===it.id); /* 主人下架，或已删除（墓碑） */
+  return `<div style="background:#fff;border:1px solid #eceef1;border-radius:10px;padding:10px;margin-bottom:10px;display:flex;gap:10px;align-items:center;cursor:pointer" onclick="openDetailById('${it.id}')">
+    ${withSel?`<input type="checkbox" class="hist-sel" ${selHist.has(it.id)?'checked':''} onclick="event.stopPropagation();toggleSel('${it.id}')">`:''}
+    <img src="${it.imgs?it.imgs[0]:it.img}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;flex-shrink:0">
+    <div style="flex:1;min-width:0">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${escapeHTML(it.name)}</div>
+        ${off?'<span class="tag off-tag">已下架</span>':''}
+      </div>
+      <div style="font-size:13px;color:#e54545;font-weight:700;margin-top:3px">${fmtPrice(it.price)}</div>
+      <div style="margin-top:4px"><span class="tag">${escapeHTML(it.model||'型号未填')}</span> <span class="tag cond">${escapeHTML(it.cond)}</span></div>
+    </div>
+    ${withFav?`<button class="fav-btn ${on?'on':'off'}" style="font-size:18px;flex-shrink:0" onclick="event.stopPropagation();toggleFav('${it.id}')">★</button>`:''}
+    ${withDel?`<button style="border:none;background:none;font-size:15px;color:#c3c6cc;cursor:pointer;flex-shrink:0" onclick="event.stopPropagation();deleteHist('${it.id}')" title="删除记录">✕</button>`:''}
+  </div>`;
+}
+function openPublish(editId){
+  if(!session){ openLogin(true); return; } /* 发布登录专属：游客先进登录页（编辑仅登录后可触达） */
+  editingId=editId||null;
+  document.getElementById('m_title').textContent=editingId?'编辑物品':'发布物品';
+  pushPage('modal'); /* 弹窗也是一层页面：返回先关弹窗 */
+  document.getElementById('mask').classList.add('show');
+  pendingImgs=[]; pendingVid='';
+  document.getElementById('f_imgs').value='';
+  document.getElementById('f_vid').value='';
+  const pv=document.getElementById('f_vprev'); pv.style.display='none'; pv.removeAttribute('src');
+  document.getElementById('f_thumbs').innerHTML='';
+  ['f_name','f_model','f_price','f_desc'].forEach(id=>document.getElementById(id).value='');
+  /* 种类下拉（只填一次） */
+  if(editingId){
+    const it=items.find(x=>x.id===editingId); if(!it) return;
+    document.getElementById('f_name').value=it.name;
+    document.getElementById('f_model').value=it.model||'';
+    document.getElementById('f_cond').value=it.cond;
+    document.getElementById('f_price').value=it.price;
+    document.getElementById('f_desc').value=it.desc||'';
+    pendingImgs=[...(it.imgs||(it.img?[it.img]:[]))];
+    pendingVid=(it.vids&&it.vids[0])||'';
+    document.getElementById('f_thumbs').innerHTML=pendingImgs.map(s=>`<img src="${s}">`).join('');
+    if(pendingVid){ const pv2=document.getElementById('f_vprev'); pv2.src=pendingVid; pv2.style.display='block'; }
+  }
+}
+let editingId=null;
+function closePublish(){ document.getElementById('mask').classList.remove('show'); editingId=null; }
+
+/* 我的物品管理列表（用户主页内） */
+function renderMyItems(){
+  const box=document.getElementById('myItems');
+  /* 只显示本人发布的物品（mine 标记）；种子商品不带 mine，不会混入 */
+  const mine=items.filter(x=>x.mine);
+  if(!mine.length){ box.innerHTML='<div style="color:#999;font-size:13px;padding:10px 0">还没有发布过物品</div>'; return; }
+  box.innerHTML=mine.map(it=>`
+    <div style="background:#fff;border:1px solid #eceef1;border-radius:10px;padding:12px;margin-bottom:10px">
+      <div style="display:flex;gap:10px;align-items:center">
+        <img src="${it.imgs?it.imgs[0]:it.img}" style="width:52px;height:52px;object-fit:cover;border-radius:8px">
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${escapeHTML(it.name)}</div>
+            ${it.off?'<span class="tag off-tag">已下架</span>':''}
+          </div>
+          <div style="font-size:13px;color:#e54545;font-weight:700;margin-top:3px">${fmtPrice(it.price)}</div>
+          <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn btn-ghost btn-sm" onclick="openDetailById('${it.id}')">详情</button>
+            <button class="btn btn-ghost btn-sm" onclick="editItem('${it.id}')">编辑</button>
+            <button class="btn btn-sm" style="${it.off?'background:#e9f7ee;color:#0d7a3d':'background:#fdf0e7;color:#b45f1e'}" onclick="toggleOff('${it.id}')">${it.off?'上架':'下架'}</button>
+            <button class="btn btn-sm" style="background:#fdecec;color:#c0392b" onclick="delItem('${it.id}')">删除</button>
+          </div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+function editItem(id){ openPublish(id); }
+/* 下架：隐藏不删除，方便有相似新物品时腾出位置，后续可上架 */
+function toggleOff(id){ const it=items.find(x=>x.id===id); if(!it) return; it.off=!it.off; save(); renderMyItems(); render(); }
+/* 删除：精简管理，不可恢复；但存墓碑——收藏页/浏览历史自然保留卡片并注明已下架 */
+function delItem(id){
+  if(!confirm('删除后不可恢复，确定删除这件物品吗？')) return;
+  const it=items.find(x=>x.id===id);
+  if(it) deletedItems.push(it);
+  if(deletedItems.length>200) deletedItems.shift(); /* 墓碑上限，防膨胀 */
+  items=items.filter(x=>x.id!==id);
+  /* 注意：不从 favs 移除——用户收藏的卡片自然保留，注明已下架 */
+  save(); saveStore(DKEY,deletedItems); renderMyItems(); render();
+}
+
+/* 多图：canvas 压缩 → dataURL 数组（防 localStorage 爆容） */
+let pendingImgs=[], pendingVid='';
+function previewImgs(input){
+  const files=[...(input.files||[])];
+  pendingImgs=[];
+  const done=()=>{
+    document.getElementById('f_thumbs').innerHTML=pendingImgs.map(s=>
+      `<img src="${s}">`).join('');
+  };
+  let n=0;
+  files.forEach(f=>{
+    const r=new FileReader();
+    r.onload=e=>{
+      const img=new Image();
+      img.onload=()=>{
+        const max=800; let w=img.width,h=img.height;
+        if(w>max||h>max){ const s=Math.min(max/w,max/h); w=Math.round(w*s); h=Math.round(h*s); }
+        const c=document.createElement('canvas'); c.width=w; c.height=h;
+        c.getContext('2d').drawImage(img,0,0,w,h);
+        pendingImgs.push(c.toDataURL('image/jpeg',0.7));
+        if(++n===files.length) done();
+      };
+      img.src=e.target.result;
+    };
+    r.readAsDataURL(f);
+  });
+}
+/* 视频：≤4MB 直接存 dataURL（demo 阶段；上线应传服务器） */
+function previewVid(input){
+  const f=input.files&&input.files[0]; if(!f) return;
+  if(f.size>4*1024*1024){ alert('视频太大，demo 请选 4MB 以内的视频'); input.value=''; return; }
+  const r=new FileReader();
+  r.onload=e=>{
+    pendingVid=e.target.result;
+    const pv=document.getElementById('f_vprev');
+    pv.src=pendingVid; pv.style.display='block';
+  };
+  r.readAsDataURL(f);
+}
+
+/* Logo 按钮：任意页面点一下回主页（清空层级栈） */
+function goHome(){
+  resetStack();
+  hideProfile();
+  closeDetail();
+  favOnly=false; page=1;
+  catSel.clear(); priceSel=''; sortMode='';
+  document.getElementById('searchInput').value=''; kw='';
+  document.getElementById('sortSel').value='';
+  updateFilterBtn();
+  render(); window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function submitPublish(){
+  if(!session){ openLogin(true); return; } /* 提交发布同样登录专属 */
+  const name=document.getElementById('f_name').value.trim();
+  const price=parseFloat(document.getElementById('f_price').value);
+  if(!name||!(price>=0)){ alert('请填写物品名和价格'); return; }
+  const ph='data:image/svg+xml,'+encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><rect width="480" height="300" fill="#e9edf2"/><text x="240" y="160" font-size="26" fill="#9aa4b2" text-anchor="middle" font-family="sans-serif">${name}</text></svg>`);
+  const data={
+    name, cat:autoCat(name,document.getElementById('f_model').value.trim()), /* 种类纯自动识别（关键词词典） */
+    model:document.getElementById('f_model').value.trim(),
+    cond:document.getElementById('f_cond').value,
+    price, imgs:pendingImgs.length?pendingImgs:[ph],
+    vids:pendingVid?[pendingVid]:[],
+    desc:document.getElementById('f_desc').value.trim()
+  };
+  if(editingId){
+    const it=items.find(x=>x.id===editingId);
+    if(it){ const keepCat=it.cat; Object.assign(it,data); it.cat=keepCat; /* 编辑不重判种类，保留原分类 */ }
+  }else{
+    data.id=newId(); data.mine=true; data.off=false;
+    items.unshift(data);
+  }
+  save();
+  /* 提交成功：关弹窗并同步弹出层级栈里的 modal 层（不占一次返回） */
+  if(pageStack[pageStack.length-1]==='modal') pageStack.pop();
+  document.getElementById('mask').classList.remove('show'); editingId=null;
+  render(); renderMyItems();
+  if(document.getElementById('profile').classList.contains('show')) return; /* 留在管理页 */
+  page=1; window.scrollTo({top:0,behavior:'smooth'});
+}
+function showProfile(){
+  /* 注意：不在此清空 guestHist——历史入口就在主页内，清了就永远看不了；
+     清空交给：离开历史视图(popPage)、刷新(pagehide)、登录(afterLogin) */
+  pushPage('profile'); document.getElementById('profile').classList.add('show'); showProfileMain();
+}
+/* 切换用户主页子视图：隐藏其他全部视图 */
+function hideViews(show){
+  ['profileMain','profileMgmt','profileFavs','profileHist'].forEach(id=>{
+    document.getElementById(id).style.display = (id===show)?'':'none';
+  });
+}
+/* 同步主页登录态 UI：未登录显示「登录/注册」并隐藏登录专属入口；已登录反之 */
+function syncLoginUI(){
+  document.getElementById('loginEntryBtn').style.display = session ? 'none' : '';
+  document.getElementById('minePublishBtn').style.display = session ? '' : 'none';
+  document.getElementById('logoutBtn').style.display = session ? '' : 'none';
+  document.getElementById('favsBtn').style.display = session ? '' : 'none'; /* 收藏夹登录专属：游客不显示 */
+  document.getElementById('histBtn').style.display = ''; /* 浏览历史游客可见（一次性） */
+  document.getElementById('nickBtn').style.display = session ? '' : 'none'; /* 修改昵称登录专属 */
+}
+function showProfileMain(){ hideViews('profileMain'); syncLoginUI(); }
+function showMgmt(){
+  pushPage('mgmt');
+  hideViews('profileMgmt');
+  renderMyItems();
+}
+function hideProfile(){ backFromPage(); }
+document.getElementById('searchInput').addEventListener('input',e=>{ kw=e.target.value; page=1; render(); });
+document.getElementById('mask').addEventListener('click',e=>{ if(e.target.id==='mask') backFromPage(); });
+document.getElementById('loginMask').addEventListener('click',e=>{ if(e.target.id==='loginMask') backFromPage(); });
+
+/* 页面层级栈：主列表 → 用户主页 → 收藏夹/我的发布 → 物品详情
+   每层返回精确回上一层：详情→收藏夹→用户主页→主列表 */
+let pageStack=[];
+const NAVKEY='pc_market_nav';
+/* 导航状态持久化：刷新后恢复所在页面（收藏夹刷新不再跳回主列表） */
+function saveNav(){ try{ localStorage.setItem(NAVKEY,JSON.stringify(pageStack)); }catch(e){} }
+function pushPage(p){
+  pageStack.push(p);
+  try{ history.pushState({p},'',location.href.split('#')[0]+'#'+p+pageStack.length); }
+  catch(e){ /* 部分浏览器在 file:// 下禁止 pushState：忽略，页面照常打开 */ }
+  saveNav();
+}
+function popPage(){
+  const p=pageStack.pop();
+  saveNav();
+  if(p==='detail'){ document.getElementById('detail').classList.remove('show'); }
+  else if(p==='profile'){ document.getElementById('profile').classList.remove('show'); }
+  else if(p==='modal'){ document.getElementById('mask').classList.remove('show'); editingId=null; }
+  else if(p==='login'){ document.getElementById('loginMask').classList.remove('show'); }
+  else if(p==='hist'){ guestHist=[]; showProfileMain(); } /* 离开浏览历史：清游客记录 + 切回用户主页首页 */
+  else if(p==='nick'){ document.getElementById('nickMask').classList.remove('show'); }
+  else { showProfileMain(); } /* 收藏夹/我的发布 → 回用户主页首页 */
+}
+function backFromPage(){ popPage(); }
+window.addEventListener('popstate',()=>{ if(pageStack.length) popPage(); });
+/* Logo 回主页：清空层级栈 */
+function resetStack(){ pageStack=[]; saveNav(); history.replaceState({},'',location.href.split('#')[0]); }
+/* 刷新/关闭页面前：撤销窗口到期，取消真正落盘（用户已有反应时间） */
+window.addEventListener('pagehide',()=>{ if(pendingFavs.size) commitPending(); guestHist=[]; });
+/* 刷新后恢复导航状态：收藏夹/我的发布刷新不再跳回主列表 */
+function restoreNav(){
+  let nav=[];
+  try{ nav=JSON.parse(localStorage.getItem(NAVKEY)||'[]'); }catch(e){}
+  if(!nav.length) return;
+  pageStack=nav.filter(p=>p!=='detail'); /* 详情页刷新后不重开，回其父页面 */
+  const has=p=>pageStack.includes(p);
+  /* 只恢复子视图（收藏夹/我的发布/浏览历史）；裸「用户主页」不恢复——
+     进入网站一律回主列表，避免上次停在主页、重开直接进主页（Via 等浏览器可见） */
+  if(has('profile') && (has('favs')||has('hist')||has('mgmt'))){
+    document.getElementById('profile').classList.add('show');
+    if(has('favs')){ hideViews('profileFavs'); renderFavs(); }
+    else if(has('hist')){ hideViews('profileHist'); renderHist(); }
+    else{ hideViews('profileMgmt'); renderMyItems(); }
+  }else{
+    pageStack=[]; saveNav();
+  }
+}
+restoreNav();
+ensureIds(); /* 启动时给种子/老数据补 id，再渲染 */
+/* 刷新后同步登录态 UI（昵称/UID/按钮），session 仍在就不显示"未登录+登录按钮"的错乱 */
+if(session){
+  const acc=getAccount();
+  if(acc){
+    document.getElementById('userBtn').textContent='👤 '+acc.nick;
+    document.getElementById('userBtn').classList.add('logged');
+    document.getElementById('uname').textContent=acc.nick;
+    document.getElementById('uidLine').style.display='';
+    document.getElementById('uidText').textContent=acc.uid;
+  }
+}
+syncLoginUI();
+render();
+</script>
+</body>
+</html>
