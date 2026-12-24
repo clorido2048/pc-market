@@ -771,7 +771,10 @@ async function contactSeller() {
   // 直接打开该商品的会话，不停在列表
   const list = (await api('/api/conversations')).conversations;
   const conv = list.find(c => c.item_id === itemId);
-  if (conv) { await openConv(conv.id); }
+  if (conv) {
+    document.getElementById('ct_title').textContent = conv.item_name;
+    await openConv(conv.id);
+  }
   else { await openChats(); }
 }
 async function openChats() {
