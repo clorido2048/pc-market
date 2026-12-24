@@ -691,7 +691,7 @@ async function openDetailById(id) {
     `卖家：${it.seller ? it.seller.nick : '?'}（${it.seller ? it.seller.uid : ''}）· 浏览 ${it.views}`;
   pushPage('detail');
   document.getElementById('detail').classList.add('show'); updateScrollLock();
-  if (session) api('/api/history/' + id).catch(() => {});
+  if (session) api('/api/history/' + id, { method: 'POST' }).catch(() => {});
 }
 function gPrev() { if (dGIdx > 0) { dGIdx--; gShow(); } }
 function gNext() { if (detailItem && dGIdx < (detailItem.imgs || []).length - 1) { dGIdx++; gShow(); } }
@@ -928,7 +928,7 @@ async function showOrderLedger(id) {
 
 /* ── 我的发布 / 收藏夹 / 历史（demo 视图保留，数据走 API） ── */
 async function renderMyItems() {
-  const mine = (await api('/api/items')).items.filter(i => i.seller && session && i.seller.id === session.id);
+  const mine = (await api('/api/items?mine=1')).items.filter(i => i.seller && session && i.seller.id === session.id);
   document.getElementById('myItems').innerHTML = mine.length
     ? mine.map(it => `<div style="background:#fff;border:1px solid #eceef1;border-radius:10px;padding:10px;margin-bottom:8px;display:flex;gap:10px;align-items:center">
       <img src="${it.imgs && it.imgs[0] ? escapeHTML(it.imgs[0]) : ''}" style="width:52px;height:52px;border-radius:8px;object-fit:cover;background:#eef0f3" onerror="this.style.display='none'">
@@ -967,7 +967,10 @@ async function showFavs() {
 }
 async function showHistory() {
   hideViews('profileHist');
-  const list = (await api('/api/history')).items.map(id => items.find(i => i.id === id)).filter(Boolean);
+  await loadItems();
+  const raw = (await api('/api/history')).items || [];
+  const ids = raw.map(x => typeof x === 'object' ? x.id : x);
+  const list = ids.map(id => items.find(i => i.id === id)).filter(Boolean);
   document.getElementById('histGrid').innerHTML = list.length
     ? list.map(it => `<div class="list-item" onclick="openDetailById(${it.id})">
         <img src="${it.imgs && it.imgs[0] ? escapeHTML(it.imgs[0]) : ''}" style="width:64px;height:64px;object-fit:cover;border-radius:8px" onerror="this.style.display='none'">
