@@ -767,13 +767,12 @@ async function contactSeller() {
   const itemId = detailItem.id;
   try { await api('/api/conversations', { method: 'POST', body: JSON.stringify({ item_id: itemId }) }); }
   catch (e) { toast(e.message); return; }
-  closeDetail();
-  // 直接打开该商品的会话，不停在列表
+  // 商品页直接进聊天：详情页留在栈底，返回时回到商品页
   const list = (await api('/api/conversations')).conversations;
   const conv = list.find(c => c.item_id === itemId);
   if (conv) {
-    await openConv(conv.id);
     document.getElementById('ct_title').textContent = conv.item_name;
+    await openConv(conv.id, true); /* from=商品页：返回回商品页 */
   }
   else { await openChats(); }
 }
@@ -795,18 +794,25 @@ async function renderChatList() {
       </div>`).join('')
     : '<div class="empty">还没有会话，去商品详情点「联系卖家」</div>';
 }
-async function openConv(id) {
+let convFromProduct = false;
+async function openConv(id, fromProduct) {
+  convFromProduct = !!fromProduct;
   convId = id;
   const c = chatList.find(x => x.id === id);
   document.getElementById('ct_title').textContent = c ? c.item_name : '';
   document.getElementById('chatThread').classList.add('show');
-  document.getElementById('chats').classList.remove('show');
+  if (!fromProduct) document.getElementById('chats').classList.remove('show');
   const r = await api('/api/conversations/' + id + '/messages');
   msgs = r.messages;
   await api('/api/conversations/' + id + '/read', { method: 'POST' });
   renderMsgs(); renderChatList();
 }
-function backToChatList() { convId = null; document.getElementById('chatThread').classList.remove('show'); document.getElementById('chats').classList.add('show'); renderChatList(); }
+function backToChatList() {
+  convId = null;
+  document.getElementById('chatThread').classList.remove('show');
+  if (!convFromProduct) document.getElementById('chats').classList.add('show');
+  renderChatList();
+}
 function renderMsgs() {
   document.getElementById('msgBox').innerHTML = msgs.map(m =>
     `<div style="max-width:75%;padding:8px 12px;border-radius:12px;font-size:13px;align-self:${m.sender_id === session.id ? 'flex-end' : 'flex-start'};background:${m.sender_id === session.id ? '#1a73e8' : '#fff'};color:${m.sender_id === session.id ? '#fff' : '#222'};border:${m.sender_id === session.id ? 'none' : '1px solid #eceef1'}">
