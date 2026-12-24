@@ -772,8 +772,8 @@ async function contactSeller() {
   const list = (await api('/api/conversations')).conversations;
   const conv = list.find(c => c.item_id === itemId);
   if (conv) {
-    document.getElementById('ct_title').textContent = conv.item_name;
     await openConv(conv.id);
+    document.getElementById('ct_title').textContent = conv.item_name;
   }
   else { await openChats(); }
 }
